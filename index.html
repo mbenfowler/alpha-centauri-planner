@@ -83,7 +83,7 @@ section{display:flex;flex-direction:column;gap:16px}
 .proj{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .proj.on{border-color:var(--fungus);box-shadow:0 0 0 1px var(--fungus) inset}
 .proj.off{opacity:.62}
-.proj header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.proj header{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.proj header h3{flex:1}
 .fit{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:2px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
 .fit.f3{background:var(--fungus);border-color:var(--fungus);color:#2a0a17;font-weight:500}
 .fit.f2{border-color:var(--fungus);color:var(--fungus)}
@@ -92,6 +92,17 @@ section{display:flex;flex-direction:column;gap:16px}
 .proj footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .go0{color:var(--E)}
 [hidden]{display:none!important}
+.custom{border:1px dashed var(--line);border-radius:3px;padding:12px 16px}
+.custom summary{cursor:pointer;font-family:var(--display);font-weight:600;text-transform:uppercase;font-size:15px}
+.custom[open] summary{margin-bottom:14px}
+.cform{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.cform .wide{flex:1 1 320px}
+input:not([type=checkbox]),textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:0 10px;height:36px;width:100%}
+textarea{height:auto;padding:8px 10px;font:12px var(--mono);resize:vertical}
+#c-cost{width:110px}
+.cshare{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#cmsg{margin-top:8px;min-height:1.4em}
+.fit.cust{border-style:dashed;color:var(--text);border-color:var(--muted)}
 .view{display:flex;flex-direction:column;gap:44px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:-16px}
 .tabs a{font-family:var(--display);text-transform:uppercase;font-weight:600;font-size:15px;letter-spacing:.03em;color:var(--muted);text-decoration:none;padding:10px 16px;border-bottom:3px solid transparent;margin-bottom:-1px}
@@ -251,6 +262,22 @@ footer.src{font-size:12.5px;color:var(--muted);max-width:80ch}
       <button class="btn small" id="showall" data-act="showall"></button>
     </div>
     <div class="projs" id="projs"></div>
+    <details class="custom" id="custombox">
+      <summary>Add a custom or modded project</summary>
+      <form id="cform" class="cform">
+        <label class="field" for="c-name"><span>Name</span><input id="c-name" maxlength="60" required></label>
+        <label class="field" for="c-pre"><span>Unlocked by</span><select id="c-pre"></select></label>
+        <label class="field" for="c-cost"><span>Mineral cost</span><input id="c-cost" type="number" min="10" max="9990" step="10" value="300" required></label>
+        <label class="field" for="c-fit"><span>Fit for you</span><select id="c-fit"><option value="3">Core</option><option value="2" selected>Strong</option><option value="1">Handy</option><option value="0">Off-plan</option></select></label>
+        <label class="field wide" for="c-eff"><span>What it does</span><input id="c-eff" maxlength="200"></label>
+        <button class="btn primary" id="c-add" type="submit">Add project</button>
+      </form>
+      <p class="note" id="cmsg" role="status"></p>
+      <div class="cshare">
+        <label class="field" for="c-io"><span>Share with your group: copy this text to them, or paste theirs here and import</span><textarea id="c-io" rows="3" spellcheck="false"></textarea></label>
+        <div class="actions"><button class="btn small" id="c-copy" data-act="ccopy" type="button">Copy</button><button class="btn small" id="c-import" data-act="cimport" type="button">Import pasted text</button></div>
+      </div>
+    </details>
   </section>
 
   <section id="step-order">
@@ -474,7 +501,7 @@ const NOTES = {
 const FLAGS = [[8,'First faction to discover it gets a free tech'],[7,'Probe teams succeed more often'],[6,'More income from commerce'],[5,'Reveals the map'],[4,'Allows gene warfare (an atrocity)'],[3,'Better defense against gene warfare'],[2,'+1 energy from fungus squares'],[1,'+1 mineral from fungus squares'],[0,'+1 nutrient from fungus squares']];
 
 const KEY='ac-research-planner-v1';
-const DEFAULT={rules:'x',faction:'',styles:['builder'],tp:['The Weather Paradigm','The Planetary Transit System','The Virtual World'],tt:[],known:[],taken:[],built:[],se:{a:[2,2,3,0],b:[1,2,1,0]},seEdit:'a',sel:null,showAll:false,example:true};
+const DEFAULT={rules:'x',faction:'',styles:['builder'],tp:['The Weather Paradigm','The Planetary Transit System','The Virtual World'],tt:[],known:[],taken:[],built:[],custom:[],se:{a:[2,2,3,0],b:[1,2,1,0]},seEdit:'a',sel:null,showAll:false,example:true};
 let S=JSON.parse(JSON.stringify(DEFAULT));
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.rules) S=Object.assign(S,s);}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -488,6 +515,8 @@ let R,T,LV,U,POS,COLS,KNOWN;
 function catOf(t){let b='E',m=t.w[3]; if(t.w[1]>m){b='D';m=t.w[1]} if(t.w[2]>m){b='B';m=t.w[2]} if(t.w[0]>m){b='C'} return b;}
 function build(){
   R=DATA[S.rules]; T={}; LV={}; U={};
+  R.base=R.base||R.proj; {const ids=new Set(R.techs.map(t=>t.id));
+  R.proj=R.base.concat((S.custom||[]).filter(c=>ids.has(c.pre)&&!R.base.some(p=>p.n===c.n)).map(c=>({n:c.n,cost:c.cost,pre:c.pre,e:c.e||'Custom project',custom:true,fitv:c.fit})));}
   R.techs.forEach(t=>{T[t.id]=t;t.kids=[];t.cat=catOf(t);U[t.id]=[]});
   R.techs.forEach(t=>t.pre.forEach(p=>T[p].kids.push(t.id)));
   const lv=id=>LV[id]||(LV[id]=1+Math.max(0,...T[id].pre.map(lv)));
@@ -549,7 +578,7 @@ function plan(){
   }
   return {order,ready,set:done};
 }
-function fit(name){const s=(PROJ[name]||['00000000'])[0];const v=S.styles.map(k=>+s[STYLES.findIndex(x=>x.k===k)]);return {max:Math.max(0,...v),sum:v.reduce((a,b)=>a+b,0)};}
+function fit(name){const cp=R.proj.find(p=>p.custom&&p.n===name); if(cp)return {max:cp.fitv,sum:cp.fitv*Math.max(1,S.styles.length)};const s=(PROJ[name]||['00000000'])[0];const v=S.styles.map(k=>+s[STYLES.findIndex(x=>x.k===k)]);return {max:Math.max(0,...v),sum:v.reduce((a,b)=>a+b,0)};}
 const FITL=['Off-plan','Handy','Strong','Core'];
 function chip(id,why){const t=T[id];return `<button class="chip ${t.cat}${KNOWN.has(id)?' known':''}" data-act="sel" data-id="${id}" data-jump="1" title="Tier ${LV[id]}, ${CATS[t.cat]}">${esc(t.name)}</button>`}
 
@@ -571,10 +600,10 @@ function renderProjects(){
   $('#projcount').textContent=S.styles.length?`${fits} of ${list.length} projects suit your style, best fit first. ${list.filter(x=>x.on).length} targeted${S.taken.length?', '+S.taken.length+' lost to rivals':''}${S.built.length?', '+S.built.length+' built':''}.`:'Pick a playstyle above to rank the projects.';
   $('#showall').textContent=S.showAll?'Show only projects that fit':`Show all ${list.length} projects`;
   $('#projs').innerHTML=shown.map(x=>{const p=x.p;return `<article class="proj${x.on?' on':''}${x.st?' gone '+x.st:x.f.max===0&&!x.on?' off':''}">
-    <header><h3>${esc(p.n)}</h3>${x.st?`<span class="fit st-${x.st}">${x.st==='lost'?'Lost to a rival':'Built'}</span>`:`<span class="fit f${x.f.max}">${FITL[x.f.max]}</span>`}</header>
+    <header><h3>${esc(p.n)}</h3>${p.custom?'<span class="fit cust">Custom</span>':''}${x.st?`<span class="fit st-${x.st}">${x.st==='lost'?'Lost to a rival':'Built'}</span>`:`<span class="fit f${x.f.max}">${FITL[x.f.max]}</span>`}</header>
     <p class="eff">${esc((PROJ[p.n]||[0,p.e])[1])}</p>
     <div class="meta">${chip(p.pre)}<span>Tier ${LV[p.pre]}</span><span class="${x.go?'':'go0'}">${x.go?x.go+(x.go===1?' tech':' techs')+' to go':'Ready to build'}</span><span>${p.cost.toLocaleString()} minerals</span></div>
-    <footer><span class="mini"><button class="lnk" id="lost-${x.i}" data-act="lost" data-i="${x.i}" aria-pressed="${x.st==='lost'}">${x.st==='lost'?'Undo: not lost':'A rival built it'}</button><button class="lnk" id="built-${x.i}" data-act="built" data-i="${x.i}" aria-pressed="${x.st==='built'}">${x.st==='built'?'Undo: not built':'I built it'}</button></span>${x.st?'':`<button class="btn small${x.on?'':' primary'}" id="tp-${x.i}" data-act="tp" data-i="${x.i}" aria-pressed="${x.on}">${x.on?'Remove target':'Target this'}</button>`}</footer>
+    <footer><span class="mini"><button class="lnk" id="lost-${x.i}" data-act="lost" data-i="${x.i}" aria-pressed="${x.st==='lost'}">${x.st==='lost'?'Undo: not lost':'A rival built it'}</button><button class="lnk" id="built-${x.i}" data-act="built" data-i="${x.i}" aria-pressed="${x.st==='built'}">${x.st==='built'?'Undo: not built':'I built it'}</button>${p.custom?`<button class="lnk" data-act="cdel" data-i="${x.i}">Delete</button>`:''}</span>${x.st?'':`<button class="btn small${x.on?'':' primary'}" id="tp-${x.i}" data-act="tp" data-i="${x.i}" aria-pressed="${x.on}">${x.on?'Remove target':'Target this'}</button>`}</footer>
   </article>`}).join('');
 }
 let PLAN;
@@ -592,12 +621,27 @@ function renderOrder(){
   const top=Object.keys(c).filter(k=>c[k]).sort((a,b)=>c[b]-c[a]);
   $('#mix').innerHTML=o.length?`<b>${o.length} ${o.length===1?'tech':'techs'} to research</b><span class="mixbar" role="img" aria-label="Category mix">${top.map(k=>`<i class="bg${k}" style="width:${c[k]/o.length*100}%"></i>`).join('')}</span><span class="note">${top.map(k=>`${CATS[k]} ${c[k]}`).join(' · ')}${top.length?'. With blind research on, prioritise '+top.slice(0,2).map(k=>CATS[k]).join(' and ')+'.':''}</span>`:'<b>You have every tech your targets need.</b>';
 }
+function renderCustom(){
+  const sel=$('#c-pre');
+  if(sel.dataset.rules!==S.rules){const v=sel.value; sel.innerHTML=R.techs.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(t=>`<option value="${t.id}">${esc(t.name)} (tier ${LV[t.id]})</option>`).join(''); if(T[v])sel.value=v; sel.dataset.rules=S.rules;}
+  const io=$('#c-io'); if(document.activeElement!==io) io.value=S.custom.length?JSON.stringify(S.custom):'';
+  $('#custombox').querySelector('summary').textContent='Add a custom or modded project'+(S.custom.length?` (${S.custom.length} added)`:'');
+}
+function addCustom(c){
+  const n=String(c.n||'').trim().slice(0,60), cost=Math.round(+c.cost);
+  if(!n) return 'Give the project a name.';
+  if(!DATA.x.techs.some(t=>t.id===c.pre)) return `"${n}": unknown technology.`;
+  if(!(cost>0)) return `"${n}": the mineral cost must be a number above zero.`;
+  if(DATA.x.proj.concat(DATA.x.base||[]).some(p=>p.n.toLowerCase()===n.toLowerCase())||S.custom.some(p=>p.n.toLowerCase()===n.toLowerCase())) return `There is already a project called "${n}".`;
+  S.custom.push({n,pre:c.pre,cost,e:String(c.e||'').trim().slice(0,200),fit:Math.max(0,Math.min(3,Math.round(+c.fit)||0))});
+  return '';
+}
 function renderOpps(){
   const have=id=>PLAN.set.has(id);
   const list=R.proj.map((p,i)=>({p,i,f:fit(p.n),total:need(p.pre).size,extra:[...need(p.pre)].filter(id=>!have(id)).sort((a,b)=>LV[a]-LV[b])}))
     .filter(x=>!gone(x.p.n)&&!S.tp.includes(x.p.n)&&x.extra.length<=2&&x.p.n!=='The Ascent to Transcendence')
     .sort((a,b)=>a.extra.length-b.extra.length||b.f.sum-a.f.sum||a.p.cost-b.p.cost).slice(0,8);
-  $('#opps').innerHTML=`<div class="oppbox"><h3>Projects of opportunity</h3><p class="note">Untargeted projects that nobody has built yet and that sit within two techs of what you know or already plan to research. This list updates as you tick techs, whether you researched, traded or stole them.</p>${list.length?`<ul class="opps">${list.map(x=>`<li><div class="orow"><b>${esc(x.p.n)}</b><span class="fit f${x.f.max}">${FITL[x.f.max]}</span><span class="mono ${x.total?'':'go0'}">${!x.total?'Ready to build now':!x.extra.length?'No extra research: already on your route':'+'+x.extra.length+(x.extra.length===1?' tech':' techs')+' off your route'} · ${x.p.cost.toLocaleString()} minerals</span></div><div class="orow"><span class="gets">${esc(PROJ[x.p.n][1])}</span></div><div class="orow">${x.extra.map(id=>chip(id)).join('')}<button class="btn small" id="opp-${x.i}" data-act="tp" data-i="${x.i}">Target this</button></div></li>`).join('')}</ul>`:'<p class="note">Nothing close right now.</p>'}</div>`;
+  $('#opps').innerHTML=`<div class="oppbox"><h3>Projects of opportunity</h3><p class="note">Untargeted projects that nobody has built yet and that sit within two techs of what you know or already plan to research. This list updates as you tick techs, whether you researched, traded or stole them.</p>${list.length?`<ul class="opps">${list.map(x=>`<li><div class="orow"><b>${esc(x.p.n)}</b><span class="fit f${x.f.max}">${FITL[x.f.max]}</span><span class="mono ${x.total?'':'go0'}">${!x.total?'Ready to build now':!x.extra.length?'No extra research: already on your route':'+'+x.extra.length+(x.extra.length===1?' tech':' techs')+' off your route'} · ${x.p.cost.toLocaleString()} minerals</span></div><div class="orow"><span class="gets">${esc((PROJ[x.p.n]||[0,x.p.e])[1])}</span></div><div class="orow">${x.extra.map(id=>chip(id)).join('')}<button class="btn small" id="opp-${x.i}" data-act="tp" data-i="${x.i}">Target this</button></div></li>`).join('')}</ul>`:'<p class="note">Nothing close right now.</p>'}</div>`;
 }
 const SE_CATS=[['Politics',['Frontier','Police State','Democratic','Fundamentalist']],['Economics',['Simple','Free Market','Planned','Green']],['Values',['Survival','Power','Knowledge','Wealth']],['Future Society',['None','Cybernetic','Eudaimonic','Thought Control']]];
 const RAT={
@@ -705,7 +749,7 @@ function render(){
   S.styles=S.styles.filter(k=>STYLES.some(s=>s.k===k));
   PLAN=plan();
   if(!S.sel||!T[S.sel]) S.sel=PLAN.order.length?PLAN.order[0].id:(R.techs[0].id);
-  save(); renderHead(); renderStyles(); renderProjects(); renderOrder(); renderOpps(); renderTree(); renderDetail(); renderSociety();
+  save(); renderHead(); renderStyles(); renderProjects(); renderOrder(); renderOpps(); renderCustom(); renderTree(); renderDetail(); renderSociety();
 }
 function showNode(id,jump){
   const sc=$('#scroller'), p=POS[id]; if(!p)return;
@@ -731,7 +775,18 @@ document.addEventListener('click',e=>{
   else if(a==='showall'){S.showAll=!S.showAll;}
   else if(a==='rules'){S.rules=b.dataset.v; if(S.rules==='c'&&FACTIONS.some(f=>f[0]===S.faction&&f[2]==='x'))S.faction=''; build();}
   else if(a==='clearknown'){S.known=[];}
-  else if(a==='reset'){S=JSON.parse(JSON.stringify(DEFAULT)); build();}
+  else if(a==='reset'){const keep=S.custom; S=JSON.parse(JSON.stringify(DEFAULT)); S.custom=keep; build();}
+  else if(a==='cdel'){const n=R.proj[+b.dataset.i].n; S.custom=S.custom.filter(c=>c.n!==n); [S.tp,S.taken,S.built].forEach(arr=>{const j=arr.indexOf(n); if(j>=0)arr.splice(j,1)}); build();}
+  else if(a==='cimport'){
+    let msg; try{const arr=JSON.parse($('#c-io').value); if(!Array.isArray(arr))throw 0; let ok=0; const errs=[]; arr.forEach(c=>{const e=addCustom(c||{}); if(e)errs.push(e); else ok++}); msg=`Imported ${ok} ${ok===1?'project':'projects'}.`+(errs.length?' Skipped: '+errs.join(' '):'');}
+    catch(err){msg='That text is not a project list. Paste exactly what another player copied from this box.';}
+    $('#c-io').blur(); build(); render(); $('#cmsg').textContent=msg; return;
+  }
+  else if(a==='ccopy'){
+    const fin=ok=>{$('#cmsg').textContent=ok?'Copied. Send it to your group; they paste it in this box and press Import.':'Copy failed. Select the text in the box and copy it by hand.'};
+    try{navigator.clipboard.writeText($('#c-io').value).then(()=>fin(true),()=>fin(false))}catch(err){fin(false)}
+    return;
+  }
   else if(a==='copy'){
     const txt=PLAN.order.map((s,i)=>`${i+1}. ${T[s.id].name} (${CATS[T[s.id].cat]}, tier ${LV[s.id]})${s.done.length?' -> '+s.done.map(t=>t.label).join(', '):''}`).join('\n');
     const fin=ok=>{b.textContent=ok?'Copied':'Copy failed'; setTimeout(()=>b.textContent='Copy as text',1600)};
@@ -740,6 +795,13 @@ document.addEventListener('click',e=>{
   }
   render();
   if(b.id){const n=document.getElementById(b.id); if(n)n.focus({preventScroll:true});}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='cform')return; e.preventDefault();
+  const err=addCustom({n:$('#c-name').value,pre:$('#c-pre').value,cost:$('#c-cost').value,e:$('#c-eff').value,fit:$('#c-fit').value});
+  if(err){$('#cmsg').textContent=err;return;}
+  const n=S.custom[S.custom.length-1].n; S.example=false; $('#c-name').value='';$('#c-eff').value='';
+  build(); render(); $('#cmsg').textContent=`Added "${n}". It is in the list above; press "Target this" to route to it.`;
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='faction'){S.faction=e.target.value;S.example=false;render();}
