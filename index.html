@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpha Centauri Research Planner</title>
-<meta name="claude:search" content="An interactive research planner for Sid Meier's Alpha Centauri and Alien Crossfire. Pick a playstyle, target the secret projects that suit it, and get a research order plus a clickable tech tree showing prerequisites and what each technology unlocks. Dark teal page with a wide horizontally scrolling tech tree diagram. Also called a SMAC tech tree, secret project guide or beeline planner.">
+<meta name="claude:search" content="An interactive research planner for Sid Meier's Alpha Centauri and Alien Crossfire. Pick a playstyle, target the secret projects that suit it, and get a research order plus a clickable tech tree showing prerequisites and what each technology unlocks. Dark teal page with a wide horizontally scrolling tech tree diagram. A second tab is a social engineering calculator that shows net society ratings for a faction and compares two setups. Also called a SMAC tech tree, secret project guide or beeline planner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -91,6 +91,45 @@ section{display:flex;flex-direction:column;gap:16px}
 .proj .meta{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 .proj footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .go0{color:var(--E)}
+[hidden]{display:none!important}
+.view{display:flex;flex-direction:column;gap:44px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:-16px}
+.tabs a{font-family:var(--display);text-transform:uppercase;font-weight:600;font-size:15px;letter-spacing:.03em;color:var(--muted);text-decoration:none;padding:10px 16px;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a:hover{color:var(--text)}
+.tabs a[aria-current]{color:var(--text);border-bottom-color:var(--fungus)}
+.sebar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.segrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.secat{display:flex;flex-direction:column;gap:8px}
+.secat h3{font-family:var(--mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.seopt{position:relative;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:9px 12px;display:flex;flex-direction:column;gap:5px;min-height:92px}
+.seopt b{font-family:var(--display);font-weight:600;font-size:15px;text-transform:uppercase}
+.seopt:hover:not(:disabled){border-color:var(--muted)}
+.seopt[aria-pressed="true"]{border-color:var(--fungus);box-shadow:0 0 0 1px var(--fungus) inset;background:linear-gradient(180deg,rgba(255,107,157,.13),transparent 70%),var(--panel)}
+.seopt:disabled{opacity:.45;cursor:not-allowed}
+.efx{display:flex;flex-wrap:wrap;gap:4px}
+.efx i{font:500 11px var(--mono);font-style:normal;padding:1px 5px;border-radius:2px;border:1px solid var(--line);color:var(--muted)}
+.efx i.up{color:var(--E);border-color:var(--E)}.efx i.dn{color:var(--C);border-color:var(--C)}
+.req{font-size:12px;color:var(--muted)}
+.othmark{position:absolute;top:8px;right:8px;font:11px var(--mono);color:var(--muted);border:1px dashed var(--muted);padding:0 5px;border-radius:2px}
+.seneed{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13.5px;color:var(--muted)}
+.sebuilt{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13.5px;color:var(--muted)}
+.sebuilt label{display:flex;gap:6px;align-items:center;color:var(--text)}
+.sebuilt input{accent-color:var(--fungus);width:15px;height:15px;margin:0}
+.rats{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.rat{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px 14px;display:flex;flex-direction:column;gap:7px}
+.rh{display:flex;align-items:baseline;gap:10px}
+.rh b{font-family:var(--display);font-size:16px;font-weight:600;letter-spacing:.03em}
+.rh .big{font:500 20px var(--mono);font-variant-numeric:tabular-nums}
+.rh .o{margin-left:auto;font:12px var(--mono);color:var(--muted)}
+.up{color:var(--E)}.dn{color:var(--C)}
+.rat .what{font-size:12.5px;color:var(--muted)}
+.scale{display:flex;gap:3px}
+.scale i{flex:1;max-width:40px;height:22px;display:grid;place-items:center;font:11px var(--mono);font-style:normal;color:var(--muted);background:var(--panel-2);border:1px solid transparent;border-radius:2px;font-variant-numeric:tabular-nums}
+.scale i.cur{background:var(--text);color:var(--ink);font-weight:500}
+.scale i.cur.up{background:var(--E)}.scale i.cur.dn{background:var(--C)}
+.scale i.oth{border:1px dashed var(--text)}
+.rat .now{font-size:14px}
+.rat .src{color:var(--muted)}
 .proj.gone{opacity:.6}.proj.lost h3{text-decoration:line-through}
 .fit.st-lost{border-color:var(--C);color:var(--C)}.fit.st-built{border-color:var(--E);color:var(--E)}
 .mini{display:flex;flex-wrap:wrap;gap:4px 12px}
@@ -192,6 +231,9 @@ footer.src{font-size:12.5px;color:var(--muted);max-width:80ch}
     </div>
   </header>
 
+  <nav class="tabs" aria-label="Views"><a href="#planner" id="tab-planner">Research planner</a><a href="#society" id="tab-society">Society calculator</a></nav>
+
+  <div class="view" id="view-planner">
   <div id="example"></div>
 
   <section id="step-style">
@@ -246,6 +288,31 @@ footer.src{font-size:12.5px;color:var(--muted);max-width:80ch}
       <aside class="detail" id="detail"></aside>
     </div>
   </section>
+
+  </div>
+
+  <div class="view" id="view-society" hidden>
+    <section>
+      <div><h2>Social engineering</h2>
+      <p class="sub">Pick one option in each of the four categories. Your faction's own bonuses and any projects you built are added in, and the ratings below show what your whole empire gets. Build two setups, such as peacetime and wartime, and flip between them to compare.</p></div>
+      <div class="sebar">
+        <div class="seg" role="group" aria-label="Setup being edited">
+          <button id="seedit-a" data-act="seedit" data-v="a">Setup A</button>
+          <button id="seedit-b" data-act="seedit" data-v="b">Setup B</button>
+        </div>
+        <button class="btn small" id="secopy" data-act="secopy"></button>
+        <span class="note" id="sefaction"></span>
+      </div>
+      <div class="segrid" id="se-grid"></div>
+      <div id="se-needs"></div>
+      <div class="sebuilt" id="se-built"></div>
+    </section>
+    <section>
+      <div><h2>Your ratings</h2>
+      <p class="sub">The filled cell is the setup you are editing; the outlined cell is the other setup. Hover a cell to read that level. Switching society costs energy, and more the more categories you change at once.</p></div>
+      <div class="rats" id="se-rats"></div>
+    </section>
+  </div>
 
   <footer class="src">Technologies, prerequisites, costs and unlocks are read from the game's own rules files (alpha.txt and alphax.txt, unmodded). Playstyle fit ratings and advice are opinion. If your group plays a mod, some links will differ.</footer>
 </div>
@@ -407,7 +474,7 @@ const NOTES = {
 const FLAGS = [[8,'First faction to discover it gets a free tech'],[7,'Probe teams succeed more often'],[6,'More income from commerce'],[5,'Reveals the map'],[4,'Allows gene warfare (an atrocity)'],[3,'Better defense against gene warfare'],[2,'+1 energy from fungus squares'],[1,'+1 mineral from fungus squares'],[0,'+1 nutrient from fungus squares']];
 
 const KEY='ac-research-planner-v1';
-const DEFAULT={rules:'x',faction:'',styles:['builder'],tp:['The Weather Paradigm','The Planetary Transit System','The Virtual World'],tt:[],known:[],taken:[],built:[],sel:null,showAll:false,example:true};
+const DEFAULT={rules:'x',faction:'',styles:['builder'],tp:['The Weather Paradigm','The Planetary Transit System','The Virtual World'],tt:[],known:[],taken:[],built:[],se:{a:[2,2,3,0],b:[1,2,1,0]},seEdit:'a',sel:null,showAll:false,example:true};
 let S=JSON.parse(JSON.stringify(DEFAULT));
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.rules) S=Object.assign(S,s);}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -532,6 +599,72 @@ function renderOpps(){
     .sort((a,b)=>a.extra.length-b.extra.length||b.f.sum-a.f.sum||a.p.cost-b.p.cost).slice(0,8);
   $('#opps').innerHTML=`<div class="oppbox"><h3>Projects of opportunity</h3><p class="note">Untargeted projects that nobody has built yet and that sit within two techs of what you know or already plan to research. This list updates as you tick techs, whether you researched, traded or stole them.</p>${list.length?`<ul class="opps">${list.map(x=>`<li><div class="orow"><b>${esc(x.p.n)}</b><span class="fit f${x.f.max}">${FITL[x.f.max]}</span><span class="mono ${x.total?'':'go0'}">${!x.total?'Ready to build now':!x.extra.length?'No extra research: already on your route':'+'+x.extra.length+(x.extra.length===1?' tech':' techs')+' off your route'} · ${x.p.cost.toLocaleString()} minerals</span></div><div class="orow"><span class="gets">${esc(PROJ[x.p.n][1])}</span></div><div class="orow">${x.extra.map(id=>chip(id)).join('')}<button class="btn small" id="opp-${x.i}" data-act="tp" data-i="${x.i}">Target this</button></div></li>`).join('')}</ul>`:'<p class="note">Nothing close right now.</p>'}</div>`;
 }
+const SE_CATS=[['Politics',['Frontier','Police State','Democratic','Fundamentalist']],['Economics',['Simple','Free Market','Planned','Green']],['Values',['Survival','Power','Knowledge','Wealth']],['Future Society',['None','Cybernetic','Eudaimonic','Thought Control']]];
+const RAT={
+ ECONOMY:[-3,'Raw energy income, which pays for both research and credits.',['-2 energy in every base','-1 energy in every base','-1 energy at your headquarters','Standard energy','+1 energy in every base','+1 energy in every square that already produces energy','+1 energy per square, and +1 commerce','+1 energy per square, +2 energy per base, +2 commerce','+1 energy per square, +4 energy per base, +3 commerce']],
+ EFFIC:[-4,'How much energy bases far from your headquarters lose to waste, and how many bases you can run before extra drones appear. The game gives only these labels; higher means less waste.',['Economic paralysis','Murderous inefficiency','Appalling inefficiency','Gross inefficiency','High inefficiency','Reasonable efficiency','Commendable efficiency','Exemplary efficiency','Paradigm economy']],
+ SUPPORT:[-4,'How many units each base keeps for free before they cost minerals every turn.',['Each unit costs 2 minerals; new bases get no free minerals','Each unit costs 1 mineral; new bases get no free minerals','1 unit free per base; new bases get no free minerals','1 unit free per base','2 units free per base','3 units free per base','4 units free per base','4 units free per base, or as many as the base size if larger']],
+ MORALE:[-4,'The training level new military units start with.',['-3 morale; bonuses from facilities halved','-2 morale; bonuses from facilities halved','-1 morale; bonuses from facilities halved','-1 morale','Normal morale','+1 morale','+1 morale, +2 when defending','+2 morale, +3 when defending','+3 morale']],
+ POLICE:[-5,'Whether military units in a base keep drones quiet, and whether sending troops abroad causes unrest at home.',['Two extra drones for each military unit outside your territory','One extra drone for each military unit outside your territory','One extra drone if more than one unit is outside your territory','No police at all; no nerve stapling','One police unit per base; no nerve stapling','One military unit per base can act as police','Two units per base can act as police','Three units per base can act as police','Three police units per base, each counting double']],
+ GROWTH:[-3,"How fast bases grow. A Children's Creche adds +2 in its own base, so +4 here plus a Creche reaches the population boom.",['Almost no population growth','-20% growth','-10% growth','Normal growth','+10% growth','+20% growth','+30% growth','+40% growth','+50% growth','Population boom: bases grow every turn they have spare nutrients']],
+ PLANET:[-3,'How much your industry angers the planet, and how well you get on with native life.',['Wanton ecological damage; -3 production from fungus','Rampant ecological damage; -2 production from fungus','More ecological damage; -1 production from fungus','Normal','Less ecological damage; you can capture native life','Ecological harmony; better chance to capture native life','Ecological wisdom; best chance to capture native life']],
+ PROBE:[-2,'How good your probe teams are and how well your bases resist enemy ones.',['Enemy probe actions cost 50% less and succeed more often','Enemy probe actions cost 25% less and succeed more often','Normal security','+1 probe team morale; enemy probe actions cost 50% more','+2 probe team morale; enemy probe actions cost double','+3 probe team morale; ordinary probe teams cannot subvert your bases or units']],
+ INDUSTRY:[-3,'The mineral cost of everything you build.',['Everything costs 30% more','Everything costs 20% more','Everything costs 10% more','Normal costs','Everything costs 10% less','Everything costs 20% less','Everything costs 30% less','Everything costs 40% less','Everything costs 50% less']],
+ RESEARCH:[-5,'Lab output in every base.',['Research 50% slower','Research 40% slower','Research 30% slower','Research 20% slower','Research 10% slower','Normal research','Research 10% faster','Research 20% faster','Research 30% faster','Research 40% faster','Research 50% faster']]
+};
+const FMOD={
+ gaians:{m:{MORALE:-1,POLICE:-1,EFFIC:2,PLANET:1},no:'Free Market'},
+ hive:{m:{GROWTH:1,INDUSTRY:1,ECONOMY:-2},no:'Democratic',immune:'EFFIC'},
+ univ:{m:{RESEARCH:2,PROBE:-2},no:'Fundamentalist'},
+ morgan:{m:{ECONOMY:1,SUPPORT:-1},no:'Planned'},
+ spartans:{m:{MORALE:2,POLICE:1,INDUSTRY:-1},no:'Wealth'},
+ believe:{m:{RESEARCH:-2,PROBE:1,SUPPORT:2,PLANET:-1},no:'Knowledge'},
+ peace:{m:{EFFIC:-1},no:'Police State'},
+ cyborg:{m:{RESEARCH:2,EFFIC:2,GROWTH:-1},no:'Fundamentalist',imp:['Cybernetic']},
+ pirates:{m:{GROWTH:-1,EFFIC:-1}},
+ drone:{m:{INDUSTRY:2,RESEARCH:-2},no:'Green'},
+ angels:{m:{PROBE:2,POLICE:-1},no:'Power'},
+ fungboy:{m:{PLANET:2,INDUSTRY:-1,ECONOMY:-1},no:'Wealth'},
+ caretake:{m:{PLANET:1}},
+ usurper:{m:{GROWTH:1,MORALE:1,PLANET:-1},no:'Democratic'}
+};
+const PROJ_SE={'The Living Refinery':{m:{SUPPORT:2},t:'+2 SUPPORT'},'The Ascetic Virtues':{m:{POLICE:1},t:'+1 POLICE'},'The Telepathic Matrix':{m:{PROBE:2},t:'+2 PROBE'},'The Cloning Vats':{imp:['Power','Thought Control'],t:'cancels the penalties of Power and Thought Control'},'The Network Backbone':{imp:['Cybernetic'],t:'cancels the penalty of Cybernetic'}};
+const sg=v=>(v>0?'+':'')+v;
+function seEffects(name){const s=R.soc.find(x=>x.n===name); return s?s.e.map(e=>{const m=e.match(/^([+-]+)(\w+)$/);return [m[2],(m[1][0]==='+'?1:-1)*m[1].length]}):[];}
+function seCalc(setup){
+  const f=FMOD[S.faction]||{m:{}}, out={}; Object.keys(RAT).forEach(k=>out[k]={v:0,src:[]});
+  const add=(k,v,l)=>{out[k].v+=v;out[k].src.push(sg(v)+' '+l)};
+  Object.entries(f.m).forEach(([k,v])=>add(k,v,'faction'));
+  const imp=new Set(f.imp||[]);
+  S.built.forEach(n=>{const p=PROJ_SE[n]; if(!p)return; Object.entries(p.m||{}).forEach(([k,v])=>add(k,v,n.replace(/^The /,''))); (p.imp||[]).forEach(x=>imp.add(x))});
+  setup.forEach((oi,ci)=>{const name=SE_CATS[ci][1][oi]; seEffects(name).forEach(([k,v])=>{ if(v<0&&(imp.has(name)||f.immune===k)){out[k].src.push('('+v+' '+name+' ignored)');return;} add(k,v,name)})});
+  return out;
+}
+function renderSociety(){
+  const f=FMOD[S.faction]||{m:{}}, ed=S.seEdit==='b'?'b':'a', ot=ed==='a'?'b':'a';
+  SE_CATS.forEach((c,ci)=>['a','b'].forEach(k=>{if(c[1][S.se[k][ci]]===f.no)S.se[k][ci]=0}));
+  const cur=S.se[ed], oth=S.se[ot];
+  $('#seedit-a').setAttribute('aria-pressed',ed==='a'); $('#seedit-b').setAttribute('aria-pressed',ed==='b');
+  $('#secopy').textContent=`Copy this setup to ${ot.toUpperCase()}`;
+  const fn=FACTIONS.find(x=>x[0]===S.faction);
+  $('#sefaction').textContent=fn?`Faction: ${fn[1]}. ${Object.entries(f.m).map(([k,v])=>sg(v)+' '+k).join(', ')}${f.immune?'; immune to '+f.immune+' penalties':''}${f.imp?'; no penalty from '+f.imp.join(', '):''}.`:'No faction chosen. Pick yours at the top of the page to add its bonuses and penalties.';
+  $('#se-grid').innerHTML=SE_CATS.map((c,ci)=>`<div class="secat"><h3>${c[0]}</h3>${c[1].map((n,oi)=>{
+    const s=R.soc.find(x=>x.n===n), eff=seEffects(n), no=f.no===n, tech=s&&s.pre;
+    return `<button class="seopt" id="se-${ci}-${oi}" data-act="se" data-c="${ci}" data-o="${oi}" aria-pressed="${cur[ci]===oi}"${no?' disabled':''}><b>${esc(n)}</b><span class="efx">${eff.length?eff.map(([k,v])=>`<i class="${v>0?'up':'dn'}">${sg(v)} ${k}</i>`).join(''):'<i>No effects</i>'}</span><span class="req">${no?'Your faction refuses this':tech?(KNOWN.has(tech)?'You have ':'Needs ')+esc(T[tech].name):'Available from the start'}</span>${oth[ci]===oi?`<span class="othmark">${ot.toUpperCase()}</span>`:''}</button>`}).join('')}</div>`).join('');
+  const needs=[...new Set(cur.map((oi,ci)=>{const s=R.soc.find(x=>x.n===SE_CATS[ci][1][oi]);return s&&s.pre}).filter(id=>id&&!KNOWN.has(id)))];
+  $('#se-needs').innerHTML=needs.length?`<div class="seneed"><span>Setup ${ed.toUpperCase()} still needs:</span>${needs.map(id=>`${chip(id)}<button class="lnk" id="sett-${id}" data-act="tt" data-id="${id}">${S.tt.includes(id)?'On your route. Remove':'Add to my research route'}</button>`).join('')}</div>`:'';
+  $('#se-built').innerHTML='<span>Projects you built:</span>'+Object.keys(PROJ_SE).filter(n=>R.proj.some(p=>p.n===n)).map((n,i)=>`<label for="seb-${i}"><input type="checkbox" id="seb-${i}" data-built="${esc(n)}"${S.built.includes(n)?' checked':''}>${esc(n.replace(/^The /,''))} <span class="note">(${PROJ_SE[n].t})</span></label>`).join('');
+  const A=seCalc(cur), B=seCalc(oth);
+  $('#se-rats').innerHTML=Object.keys(RAT).map(k=>{
+    const [min,what,lv]=RAT[k], max=min+lv.length-1, cl=v=>Math.max(min,Math.min(max,v)), v=A[k].v, cv=cl(v), ov=cl(B[k].v);
+    return `<div class="rat"><div class="rh"><b>${k}</b><span class="big ${v>0?'up':v<0?'dn':''}">${sg(v)}</span><span class="o">Setup ${ot.toUpperCase()}: ${sg(B[k].v)}</span></div>
+    <div class="scale">${lv.map((t,i)=>{const L=min+i;return `<i class="${L===cv?'cur '+(L>0?'up':L<0?'dn':''):''}${L===ov?' oth':''}" title="${sg(L)}: ${esc(t)}">${sg(L)}</i>`}).join('')}</div>
+    <p class="now">${esc(lv[cv-min])}${v!==cv?` <span class="note">(${sg(v)} counts as ${sg(cv)}, the end of the scale)</span>`:''}</p>
+    <p class="note">${cv<max?`One more point (${sg(cv+1)}): ${esc(lv[cv+1-min])}`:'Top of the scale.'}</p>
+    <p class="what">${esc(what)}</p>
+    <p class="mono src">${A[k].src.length?esc(A[k].src.join(', ')):'No modifiers'}</p></div>`}).join('');
+}
+function setView(){const v=location.hash==='#society'?'society':'planner'; ['planner','society'].forEach(k=>{$('#view-'+k).hidden=k!==v; const t=$('#tab-'+k); if(k===v)t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current')});}
 function renderTree(){
   const P=POS._, anc=S.sel&&T[S.sel]?ancestors(S.sel):new Set(), planSet=PLAN.set, goals=new Set(targets().map(t=>t.tech));
   const tp=new Set(R.proj.filter(p=>isT(p.n)).map(p=>p.pre));
@@ -572,12 +705,13 @@ function render(){
   S.styles=S.styles.filter(k=>STYLES.some(s=>s.k===k));
   PLAN=plan();
   if(!S.sel||!T[S.sel]) S.sel=PLAN.order.length?PLAN.order[0].id:(R.techs[0].id);
-  save(); renderHead(); renderStyles(); renderProjects(); renderOrder(); renderOpps(); renderTree(); renderDetail();
+  save(); renderHead(); renderStyles(); renderProjects(); renderOrder(); renderOpps(); renderTree(); renderDetail(); renderSociety();
 }
 function showNode(id,jump){
   const sc=$('#scroller'), p=POS[id]; if(!p)return;
   const left=p.x-60, right=p.x+POS._.NW+60;
   if(left<sc.scrollLeft||right>sc.scrollLeft+sc.clientWidth) sc.scrollTo({left:Math.max(0,p.x-sc.clientWidth/2+POS._.NW/2),behavior:'smooth'});
+  if(jump&&location.hash==='#society'){location.hash='planner';setView();}
   if(jump) $('#tree').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function toggle(arr,v){const i=arr.indexOf(v); if(i<0)arr.push(v); else arr.splice(i,1);}
@@ -590,6 +724,9 @@ document.addEventListener('click',e=>{
   else if(a==='tp'){toggle(S.tp,R.proj[+b.dataset.i].n);}
   else if(a==='lost'||a==='built'){const n=R.proj[+b.dataset.i].n, mine=a==='lost'?S.taken:S.built, other=a==='lost'?S.built:S.taken; toggle(mine,n); const j=other.indexOf(n); if(j>=0)other.splice(j,1);}
   else if(a==='tt'){toggle(S.tt,id);}
+  else if(a==='se'){S.se[S.seEdit==='b'?'b':'a'][+b.dataset.c]=+b.dataset.o;}
+  else if(a==='seedit'){S.seEdit=b.dataset.v;}
+  else if(a==='secopy'){const e=S.seEdit==='b'?'b':'a';S.se[e==='a'?'b':'a']=S.se[e].slice();}
   else if(a==='know'){toggle(S.known,id);}
   else if(a==='showall'){S.showAll=!S.showAll;}
   else if(a==='rules'){S.rules=b.dataset.v; if(S.rules==='c'&&FACTIONS.some(f=>f[0]===S.faction&&f[2]==='x'))S.faction=''; build();}
@@ -606,9 +743,11 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='faction'){S.faction=e.target.value;S.example=false;render();}
+  else if(e.target.dataset.built){const n=e.target.dataset.built;toggle(S.built,n);const j=S.taken.indexOf(n);if(j>=0)S.taken.splice(j,1);render();}
   else if(e.target.dataset.know){S.example=false;toggle(S.known,e.target.dataset.know);render();}
 });
 build(); render(); showNode(S.sel);
+window.addEventListener('hashchange',setView); setView();
 </script>
 </body>
 </html>
