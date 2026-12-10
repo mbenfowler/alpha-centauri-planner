@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha Centauri Research Planner</title>
+<meta name="claude:search" content="An interactive research planner for Sid Meier's Alpha Centauri and Alien Crossfire. Pick a playstyle, target the secret projects that suit it, and get a research order plus a clickable tech tree showing prerequisites and what each technology unlocks. Dark teal page with a wide horizontally scrolling tech tree diagram. Also called a SMAC tech tree, secret project guide or beeline planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: four numbered steps down the page; the tech tree is the one wide, loud element, everything else is quiet panels. */
+  --ink:#0c181b; --panel:#12252a; --panel-2:#193238; --line:#294850;
+  --text:#e8e2d2; --muted:#93aaa8;
+  --fungus:#ff6b9d; --fungus-dim:#7a3350;
+  --E:#84c26b; --D:#6cb6e6; --B:#e3b952; --C:#ee7b4e;
+  --display:"Chakra Petch","Trebuchet MS",sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--ink)}
+body{margin:0;background:
+  radial-gradient(900px 420px at 88% -120px,rgba(255,107,157,.16),transparent 70%),
+  radial-gradient(700px 500px at -10% 30%,rgba(108,182,230,.07),transparent 70%),var(--ink);
+  color:var(--text);font:15px/1.5 var(--body)}
+.wrap{max-width:1320px;margin:0 auto;padding:28px 20px 80px;display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:.01em}
+h1{font-size:clamp(28px,4.4vw,46px);font-weight:700;line-height:1.05;text-transform:uppercase}
+h1 em{font-style:normal;color:var(--fungus)}
+h2{font-size:22px;font-weight:600;text-transform:uppercase;display:flex;align-items:baseline;gap:12px}
+h2 .n{font-family:var(--mono);font-size:13px;color:var(--fungus);border:1px solid var(--fungus-dim);padding:1px 7px;border-radius:2px}
+h3{font-size:16px;font-weight:600}
+p{margin:0}
+.lede{color:var(--muted);max-width:62ch;margin-top:10px}
+.sub{color:var(--muted);max-width:70ch;margin-top:6px}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:12px}
+
+header.top{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:flex-end}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px}
+.field>span{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+select,.seg,.btn{background:var(--panel);border:1px solid var(--line);border-radius:3px;height:36px}
+select{padding:0 10px;max-width:260px}
+.seg{display:flex;overflow:hidden}
+.seg button{background:none;border:0;padding:0 12px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--panel-2);color:var(--text);box-shadow:inset 0 -2px 0 var(--fungus)}
+.btn{padding:0 12px}
+.btn:hover,select:hover{border-color:var(--muted)}
+.btn.primary{background:var(--fungus);border-color:var(--fungus);color:#2a0a17;font-weight:600}
+.btn.small{height:28px;font-size:13px;padding:0 9px}
+.note{font-size:13px;color:var(--muted)}
+.example{border-left:3px solid var(--fungus);background:var(--panel);padding:8px 12px;font-size:14px}
+
+section{display:flex;flex-direction:column;gap:16px}
+
+/* styles */
+.styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.style{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.style b{font-family:var(--display);font-size:16px;font-weight:600;text-transform:uppercase}
+.style span{color:var(--muted);font-size:13px;line-height:1.35}
+.style:hover{border-color:var(--muted)}
+.style[aria-pressed="true"]{border-color:var(--fungus);background:linear-gradient(180deg,rgba(255,107,157,.13),transparent 70%),var(--panel)}
+.style[aria-pressed="true"] b::after{content:" ●";color:var(--fungus);font-size:11px;vertical-align:2px}
+.briefs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.brief{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.brief ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.brief li{display:grid;grid-template-columns:minmax(150px,auto) 1fr;gap:10px;align-items:baseline;font-size:13.5px;color:var(--muted)}
+.brief .se{font-size:13.5px;color:var(--muted)}
+.brief .se b{color:var(--text);font-weight:500}
+.chip{background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--muted);border-radius:2px;padding:2px 8px;font-size:13px;color:var(--text);text-align:left;justify-self:start}
+.chip:hover{border-color:var(--text)}
+.chip.E{border-left-color:var(--E)}.chip.D{border-left-color:var(--D)}.chip.B{border-left-color:var(--B)}.chip.C{border-left-color:var(--C)}
+.chip.known{opacity:.55;text-decoration:line-through}
+
+/* projects */
+.projbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.projs{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.proj{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.proj.on{border-color:var(--fungus);box-shadow:0 0 0 1px var(--fungus) inset}
+.proj.off{opacity:.62}
+.proj header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.fit{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:2px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+.fit.f3{background:var(--fungus);border-color:var(--fungus);color:#2a0a17;font-weight:500}
+.fit.f2{border-color:var(--fungus);color:var(--fungus)}
+.proj .eff{font-size:13.5px;flex:1}
+.proj .meta{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.proj footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.go0{color:var(--E)}
+.proj.gone{opacity:.6}.proj.lost h3{text-decoration:line-through}
+.fit.st-lost{border-color:var(--C);color:var(--C)}.fit.st-built{border-color:var(--E);color:var(--E)}
+.mini{display:flex;flex-wrap:wrap;gap:4px 12px}
+.lnk{background:none;border:0;padding:2px 0;font-size:12.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.lnk:hover,.lnk[aria-pressed="true"]{color:var(--text)}
+.oppbox{border:1px dashed var(--line);border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.opps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.opps li{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.orow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+
+/* order */
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.order{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:3px;background:var(--panel)}
+.order li{display:grid;grid-template-columns:34px 26px minmax(0,1fr);gap:6px 8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.order li:last-child{border-bottom:0}
+.order .num{font-family:var(--mono);color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.order input{width:16px;height:16px;accent-color:var(--fungus);margin:0}
+.order .row{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.order .gets{font-size:13px;color:var(--muted)}
+.done{font-family:var(--mono);font-size:11px;background:var(--fungus);color:#2a0a17;padding:1px 6px;border-radius:2px;font-weight:500}
+.mix{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px}
+.mixbar{display:flex;height:8px;width:220px;border-radius:2px;overflow:hidden;background:var(--panel-2)}
+.mixbar i{display:block}
+.bgE{background:var(--E)}.bgD{background:var(--D)}.bgB{background:var(--B)}.bgC{background:var(--C)}
+.tips{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.tips ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--muted)}
+.tips b{color:var(--text);font-weight:500}
+.empty{padding:18px;color:var(--muted)}
+
+/* tree */
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:6px;border-radius:1px}
+.legend .sw-path{border:2px solid var(--fungus)}
+.legend .sw-known{background:var(--panel-2);border:1px dashed var(--muted)}
+.legend .sw-sel{border:2px solid var(--text)}
+.treegrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.scroller{overflow:auto;border:1px solid var(--line);border-radius:3px;background:
+  linear-gradient(var(--panel),var(--panel));position:relative}
+.canvas{position:relative}
+.canvas svg{position:absolute;inset:0;pointer-events:none}
+.tier{position:absolute;top:8px;font-family:var(--mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.edge{fill:none;stroke:#3a5a62;stroke-width:1;opacity:.55}
+.edge.plan{stroke:var(--fungus);stroke-width:1.8;opacity:.95}
+.edge.anc{stroke:var(--text);stroke-width:1.8;opacity:1}
+.edge.kid{stroke:var(--text);stroke-width:1.2;opacity:.8;stroke-dasharray:3 4}
+.node{position:absolute;display:flex;align-items:center;gap:6px;padding:0 8px 0 0;background:var(--panel-2);border:1px solid var(--line);border-radius:2px;text-align:left;font-size:12.5px;line-height:1.15;overflow:hidden}
+.node .c{align-self:stretch;width:20px;flex:none;display:grid;place-items:center;font-family:var(--mono);font-size:11px;font-weight:500;color:#10201f}
+.node.E .c{background:var(--E)}.node.D .c{background:var(--D)}.node.B .c{background:var(--B)}.node.C .c{background:var(--C)}
+.node .nm{flex:1;min-width:0}
+.node .sp{font-size:10px;color:var(--muted);flex:none}
+.node .sp.hot{color:var(--fungus)}
+.node:hover{border-color:var(--muted)}
+.node.plan{border-color:var(--fungus);box-shadow:0 0 0 1px var(--fungus),0 0 14px rgba(255,107,157,.28)}
+.node.goal{background:var(--fungus);color:#2a0a17;font-weight:600}
+.node.goal .sp,.node.goal .sp.hot{color:#2a0a17}
+.node.known{background:transparent;border-style:dashed;color:var(--muted)}
+.node.known .c{opacity:.45}
+.node.anc{border-color:var(--text)}
+.node.sel{border-color:var(--text);box-shadow:0 0 0 2px var(--text)}
+.detail{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.detail .tag{font-family:var(--mono);font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.detail h3{font-size:20px}
+.dl{display:flex;flex-direction:column;gap:6px}
+.dl>span{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.weights{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.weights .bar{height:6px;background:var(--panel-2);border-radius:1px}
+.weights .bar i{display:block;height:100%;border-radius:1px}
+.unl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.unl li{display:grid;grid-template-columns:74px 1fr;gap:8px}
+.unl .k{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.unl .k.p{color:var(--fungus)}
+.unl small{color:var(--muted);font-size:12.5px;display:block}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+footer.src{font-size:12.5px;color:var(--muted);max-width:80ch}
+@media (max-width:980px){.two,.treegrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){.brief li{grid-template-columns:1fr;gap:2px}.wrap{padding:20px 16px 60px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Alpha Centauri<br><em>Research Planner</em></h1>
+      <p class="lede">Choose how you like to play. See which secret projects feed that style, which technologies they hide behind, and the order to research them.</p>
+    </div>
+    <div class="controls">
+      <div class="field"><span>Rules</span>
+        <div class="seg" role="group" aria-label="Rules">
+          <button id="rules-x" data-act="rules" data-v="x">Alien Crossfire</button>
+          <button id="rules-c" data-act="rules" data-v="c">Classic</button>
+        </div>
+      </div>
+      <label class="field" for="faction"><span>Your faction</span>
+        <select id="faction"></select>
+      </label>
+      <button class="btn" id="reset" data-act="reset">Start over</button>
+    </div>
+  </header>
+
+  <div id="example"></div>
+
+  <section id="step-style">
+    <div><h2><span class="n">1</span>How you like to play</h2>
+    <p class="sub">Pick one or two. A plan that tries to be everything loses every project race.</p></div>
+    <div class="styles" id="styles"></div>
+    <div class="briefs" id="briefs"></div>
+  </section>
+
+  <section id="step-projects">
+    <div><h2><span class="n">2</span>Secret projects that fit</h2>
+    <p class="sub">Each project can be built once on the whole planet, so every one is a race. Target the few that matter most to your style. Distance counts the technologies you still need; in this game research cost depends on how many techs you know, not which one you pick.</p></div>
+    <div class="projbar">
+      <span class="note" id="projcount"></span>
+      <button class="btn small" id="showall" data-act="showall"></button>
+    </div>
+    <div class="projs" id="projs"></div>
+  </section>
+
+  <section id="step-order">
+    <div><h2><span class="n">3</span>Your research order</h2>
+    <p class="sub">The shortest route to everything you targeted, nearest goal first. Tick a tech when you have it, however you got it.</p></div>
+    <div class="two">
+      <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+        <div class="mix" id="mix"></div>
+        <ol class="order" id="order"></ol>
+        <div class="actions"><button class="btn small" id="copy" data-act="copy">Copy as text</button><button class="btn small" id="clearknown" data-act="clearknown">Untick all techs</button></div>
+        <div id="opps"></div>
+      </div>
+      <aside class="tips">
+        <h3>Against human players</h3>
+        <ul>
+          <li><b>Turn off blind research</b> in the game rules when you set up the match. With it on you only choose priorities (Explore, Discover, Build, Conquer) and the game picks the tech; the mix bar on the left tells you which priorities to set.</li>
+          <li><b>Chase one project at a time.</b> If a rival finishes first, the minerals move to whatever you build next, but the turns are gone.</li>
+          <li><b>Supply crawlers win races.</b> After Industrial Automation, a crawler disbanded in the building base adds its full mineral cost to a secret project.</li>
+          <li><b>Every detour gets pricier.</b> Each tech costs more than the last, so decide your first six or eight before turn one.</li>
+          <li><b>Humans use probe teams.</b> Keep one of your own in each border base; it defends against theirs.</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tree">
+    <div><h2><span class="n">4</span>The tech tree</h2>
+    <p class="sub">Every technology, left to right by tier. Each needs the two it is wired to on its left. Click one to see what it requires and what it unlocks.</p></div>
+    <div class="legend">
+      <span><i class="bgE"></i>Explore</span><span><i class="bgD"></i>Discover</span><span><i class="bgB"></i>Build</span><span><i class="bgC"></i>Conquer</span>
+      <span><i class="sw-path"></i>On your route</span><span><i class="sw-known"></i>Known</span><span><i class="sw-sel"></i>Selected and its prerequisites</span><span>◆ unlocks a secret project</span>
+    </div>
+    <div class="treegrid">
+      <div class="scroller" id="scroller" tabindex="0" aria-label="Tech tree, scrolls sideways"><div class="canvas" id="canvas"></div></div>
+      <aside class="detail" id="detail"></aside>
+    </div>
+  </section>
+
+  <footer class="src">Technologies, prerequisites, costs and unlocks are read from the game's own rules files (alpha.txt and alphax.txt, unmodded). Playstyle fit ratings and advice are opinion. If your group plays a mod, some links will differ.</footer>
+</div>
+
+<script>
+const DATA = {"x":{"techs":[{"id":"Biogen","name":"Biogenetics","w":[0,3,2,2],"pre":[],"fl":"000100000"},{"id":"Indust","name":"Industrial Base","w":[2,1,3,0],"pre":[],"fl":"000000000"},{"id":"InfNet","name":"Information Networks","w":[0,3,2,1],"pre":[],"fl":"000000000"},{"id":"Physic","name":"Applied Physics","w":[4,2,1,0],"pre":[],"fl":"000000000"},{"id":"Psych","name":"Social Psych","w":[0,1,3,2],"pre":[],"fl":"000000000"},{"id":"Mobile","name":"Doctrine: Mobility","w":[2,0,0,3],"pre":[],"fl":"000000000"},{"id":"Ecology","name":"Centauri Ecology","w":[0,1,2,3],"pre":[],"fl":"100000000"},{"id":"Super","name":"Superconductor","w":[4,2,0,0],"pre":["OptComp","Indust"],"fl":"000000000"},{"id":"Chaos","name":"Nonlinear Mathematics","w":[4,3,0,0],"pre":["Physic","InfNet"],"fl":"000000000"},{"id":"E=Mc2","name":"Applied Relativity","w":[1,3,2,0],"pre":["Super","Subat"],"fl":"000000000"},{"id":"Fusion","name":"Fusion Power","w":[3,4,3,1],"pre":["Algor","Super"],"fl":"000000000"},{"id":"Alloys","name":"Silksteel Alloys","w":[3,0,4,2],"pre":["Subat","IndAuto"],"fl":"000000000"},{"id":"Subat","name":"Advanced Subatomic Theory","w":[2,3,2,0],"pre":["Chemist","Poly"],"fl":"000000000"},{"id":"Chemist","name":"High Energy Chemistry","w":[3,1,2,0],"pre":["Indust","Physic"],"fl":"000000000"},{"id":"Surface","name":"Frictionless Surfaces","w":[1,3,2,0],"pre":["Unified","IndRob"],"fl":"000000000"},{"id":"Metal","name":"Nanometallurgy","w":[1,1,0,3],"pre":["ProbMec","DocInit"],"fl":"000000000"},{"id":"String","name":"Superstring Theory","w":[3,2,0,1],"pre":["Chaos","Cyber"],"fl":"000000000"},{"id":"MilAlg","name":"Advanced Military Algorithms","w":[3,0,1,2],"pre":["AdapDoc","OptComp"],"fl":"000000000"},{"id":"Magnets","name":"Monopole Magnets","w":[1,1,5,0],"pre":["String","Alloys"],"fl":"000000000"},{"id":"MatComp","name":"Matter Compression","w":[3,1,2,0],"pre":["Metal","NanoMin"],"fl":"000000000"},{"id":"Unified","name":"Unified Field Theory","w":[4,3,0,1],"pre":["Magnets","E=Mc2"],"fl":"000000000"},{"id":"Gravity","name":"Graviton Theory","w":[3,1,0,3],"pre":["QuanMac","MindMac"],"fl":"000000000"},{"id":"Poly","name":"Polymorphic Software","w":[2,3,1,0],"pre":["Indust","InfNet"],"fl":"000000010"},{"id":"AGrav","name":"Applied Gravitonics","w":[3,1,0,4],"pre":["Gravity","DigSent"],"fl":"000000000"},{"id":"Quantum","name":"Quantum Power","w":[3,4,3,0],"pre":["Surface","PlaEcon"],"fl":"000000000"},{"id":"SingMec","name":"Singularity Mechanics","w":[1,4,3,0],"pre":["Create","HAL9000"],"fl":"000000000"},{"id":"ConSing","name":"Controlled Singularity","w":[4,1,2,0],"pre":["SingMec","AGrav"],"fl":"000000000"},{"id":"TempMec","name":"Temporal Mechanics","w":[0,1,3,2],"pre":["Eudaim","Matter"],"fl":"001000000"},{"id":"ProbMec","name":"Probability Mechanics","w":[1,1,3,2],"pre":["DocSec","Algor"],"fl":"000000000"},{"id":"Algor","name":"Pre-Sentient Algorithms","w":[2,4,3,2],"pre":["MilAlg","Cyber"],"fl":"000000010"},{"id":"Solids","name":"Super Tensile Solids","w":[1,0,5,2],"pre":["MatComp","Space"],"fl":"000000000"},{"id":"PlaNets","name":"Planetary Networks","w":[0,4,3,1],"pre":["InfNet"],"fl":"000000000"},{"id":"DigSent","name":"Digital Sentience","w":[0,4,3,2],"pre":["IndRob","MindMac"],"fl":"000000010"},{"id":"HAL9000","name":"Self-Aware Machines","w":[0,4,3,3],"pre":["NewMiss","DigSent"],"fl":"000000010"},{"id":"DocInit","name":"Doctrine: Initiative","w":[2,0,0,4],"pre":["DocFlex","IndAuto"],"fl":"000000000"},{"id":"DocFlex","name":"Doctrine: Flexibility","w":[2,0,1,4],"pre":["Mobile"],"fl":"000000000"},{"id":"Integ","name":"Intellectual Integrity","w":[0,1,3,4],"pre":["EthCalc","DocLoy"],"fl":"000000000"},{"id":"Fossil","name":"Synthetic Fossil Fuels","w":[1,0,2,4],"pre":["Chemist","Gene"],"fl":"000000000"},{"id":"DocAir","name":"Doctrine: Air Power","w":[3,0,3,4],"pre":["Fossil","DocFlex"],"fl":"000000000"},{"id":"DocSec","name":"Photon/Wave Mechanics","w":[3,2,2,0],"pre":["E=Mc2","Alloys"],"fl":"000000000"},{"id":"MindMac","name":"Mind/Machine Interface","w":[4,0,2,2],"pre":["DocAir","Neural"],"fl":"000000010"},{"id":"NanoMin","name":"Nanominiaturization","w":[1,0,4,3],"pre":["Magnets","SupLube"],"fl":"000000000"},{"id":"DocLoy","name":"Doctrine: Loyalty","w":[3,0,2,2],"pre":["Mobile","Psych"],"fl":"000000000"},{"id":"EthCalc","name":"Ethical Calculus","w":[0,1,3,3],"pre":["Psych"],"fl":"000000000"},{"id":"IndEcon","name":"Industrial Economics","w":[0,0,5,2],"pre":["Indust"],"fl":"000000100"},{"id":"IndAuto","name":"Industrial Automation","w":[0,1,4,3],"pre":["IndEcon","PlaNets"],"fl":"000000100"},{"id":"CentMed","name":"Centauri Meditation","w":[0,0,2,4],"pre":["EcoEng","CentEmp"],"fl":"001000000"},{"id":"Brain","name":"Secrets of the Human Brain","w":[1,5,0,3],"pre":["Psych","Biogen"],"fl":"000000001"},{"id":"Gene","name":"Gene Splicing","w":[0,2,4,3],"pre":["Biogen","EthCalc"],"fl":"000100000"},{"id":"BioEng","name":"Bio-Engineering","w":[0,2,3,2],"pre":["Gene","Neural"],"fl":"000100000"},{"id":"BioMac","name":"Biomachinery","w":[3,1,4,1],"pre":["MindMac","Viral"],"fl":"000100000"},{"id":"Neural","name":"Neural Grafting","w":[3,1,1,1],"pre":["Brain","IndAuto"],"fl":"000000000"},{"id":"Cyber","name":"Cyberethics","w":[1,3,4,0],"pre":["PlaNets","Integ"],"fl":"000000000"},{"id":"Eudaim","name":"Eudaimonia","w":[0,0,3,4],"pre":["SentEco","WillPow"],"fl":"000000000"},{"id":"WillPow","name":"The Will to Power","w":[0,3,1,4],"pre":["HomoSup","CentPsi"],"fl":"000000000"},{"id":"Thresh","name":"Threshold of Transcendence","w":[0,1,3,4],"pre":["SecMani","TempMec"],"fl":"010000000"},{"id":"Matter","name":"Matter Transmission","w":[1,0,3,2],"pre":["NanEdit","AlphCen"],"fl":"010000000"},{"id":"CentEmp","name":"Centauri Empathy","w":[0,1,0,6],"pre":["Brain","Ecology"],"fl":"000000000"},{"id":"EnvEcon","name":"Environmental Economics","w":[0,0,4,3],"pre":["IndEcon","EcoEng"],"fl":"000000100"},{"id":"EcoEng","name":"Ecological Engineering","w":[0,0,3,4],"pre":["Ecology","Gene"],"fl":"000000000"},{"id":"PlaEcon","name":"Planetary Economics","w":[0,0,4,3],"pre":["AdapEco","Integ"],"fl":"000000100"},{"id":"EcoEng2","name":"Adv. Ecological Engineering","w":[0,0,4,2],"pre":["Fusion","EnvEcon"],"fl":"000000000"},{"id":"CentPsi","name":"Centauri Psi","w":[0,1,1,6],"pre":["CentGen","EcoEng2"],"fl":"100000000"},{"id":"AlphCen","name":"Secrets of Alpha Centauri","w":[0,4,0,2],"pre":["CentPsi","SentEco"],"fl":"001001001"},{"id":"Create","name":"Secrets of Creation","w":[1,4,1,0],"pre":["Unified","WillPow"],"fl":"000000001"},{"id":"Space","name":"Advanced Spaceflight","w":[2,4,2,3],"pre":["Orbital","SupLube"],"fl":"000000000"},{"id":"HomoSup","name":"Homo Superior","w":[3,2,1,4],"pre":["BioMac","DocInit"],"fl":"000000000"},{"id":"SupLube","name":"Organic Superlubricant","w":[3,1,2,0],"pre":["Fusion","Fossil"],"fl":"000000000"},{"id":"QuanMac","name":"Quantum Machinery","w":[3,1,4,0],"pre":["Quantum","Metal"],"fl":"000000000"},{"id":"NanEdit","name":"Matter Editation","w":[1,2,3,1],"pre":["HAL9000","Solids"],"fl":"000100000"},{"id":"OptComp","name":"Optical Computers","w":[2,4,1,0],"pre":["Physic","Poly"],"fl":"000000000"},{"id":"IndRob","name":"Industrial Nanorobotics","w":[3,1,8,1],"pre":["NanoMin","IndAuto"],"fl":"000000100"},{"id":"CentGen","name":"Centauri Genetics","w":[0,2,0,5],"pre":["CentMed","Viral"],"fl":"010000000"},{"id":"SentEco","name":"Sentient Econometrics","w":[1,1,3,4],"pre":["PlaEcon","DigSent"],"fl":"000000100"},{"id":"Viral","name":"Retroviral Engineering","w":[4,2,0,2],"pre":["BioEng","MilAlg"],"fl":"000110000"},{"id":"Orbital","name":"Orbital Spaceflight","w":[0,4,3,3],"pre":["DocAir","Algor"],"fl":"000000000"},{"id":"PrPsych","name":"Progenitor Psych","w":[0,2,3,4],"pre":[],"fl":"000000000"},{"id":"FldMod","name":"Field Modulation","w":[4,2,0,2],"pre":["PrPsych","Ecology"],"fl":"000000000"},{"id":"AdapDoc","name":"Adaptive Doctrine","w":[5,2,0,0],"pre":["Poly","DocFlex"],"fl":"000000000"},{"id":"AdapEco","name":"Adaptive Economics","w":[0,1,5,2],"pre":["PrPsych","IndEcon"],"fl":"000000000"},{"id":"Bioadap","name":"Bioadaptive Resonance","w":[5,2,0,0],"pre":["FldMod","CentEmp"],"fl":"000000000"},{"id":"SentRes","name":"Sentient Resonance","w":[5,2,0,0],"pre":["Bioadap","CentPsi"],"fl":"000000000"},{"id":"SecMani","name":"Secrets of the Manifolds","w":[0,5,4,2],"pre":["SentRes","AlphCen"],"fl":"000000001"},{"id":"NewMiss","name":"N-Space Compression","w":[4,0,2,0],"pre":["Orbital","BioMac"],"fl":"000000000"},{"id":"BFG9000","name":"String Resonance","w":[8,0,0,0],"pre":["SecMani","ConSing"],"fl":"000000000"},{"id":"TranT","name":"Transcendent Thought","w":[0,2,0,0],"pre":["Thresh","ConSing"],"fl":"000000000"}],"chassis":[{"n":"Speeder","speed":2,"pre":"Mobile"},{"n":"Hovertank","speed":3,"pre":"NanoMin"},{"n":"Foil","speed":4,"pre":"DocFlex"},{"n":"Cruiser","speed":6,"pre":"DocInit"},{"n":"Needlejet","speed":8,"pre":"DocAir"},{"n":"Copter","speed":8,"pre":"MindMac"},{"n":"Gravship","speed":8,"pre":"Gravity"},{"n":"Missile","speed":12,"pre":"Orbital"}],"reactors":[{"n":"Fusion Reactor","pre":"Fusion"},{"n":"Quantum Chamber","pre":"Quantum"},{"n":"Singularity Engine","pre":"SingMec"}],"weapons":[{"n":"Laser","v":2,"pre":"Physic"},{"n":"Particle Impactor","v":4,"pre":"Chaos"},{"n":"Gatling Laser","v":5,"pre":"Super"},{"n":"Missile Launcher","v":6,"pre":"Fossil"},{"n":"Chaos Gun","v":8,"pre":"String"},{"n":"Fusion Laser","v":10,"pre":"SupLube"},{"n":"Tachyon Bolt","v":12,"pre":"Unified"},{"n":"Plasma Shard","v":13,"pre":"Space"},{"n":"Quantum Laser","v":16,"pre":"QuanMac"},{"n":"Graviton Gun","v":20,"pre":"AGrav"},{"n":"Singularity Laser","v":24,"pre":"ConSing"},{"n":"Resonance Laser","v":6,"pre":"Bioadap"},{"n":"Resonance Bolt","v":12,"pre":"SentRes"},{"n":"String Disruptor","v":30,"pre":"BFG9000"},{"n":"Psi Attack","v":-1,"pre":"CentPsi"},{"n":"Planet Buster","v":99,"pre":"Orbital"},{"n":"Terraforming Unit","v":0,"pre":"Ecology"},{"n":"Troop Transport","v":0,"pre":"DocFlex"},{"n":"Supply Transport","v":0,"pre":"IndAuto"},{"n":"Probe Team","v":0,"pre":"PlaNets"},{"n":"Conventional Payload","v":12,"pre":"Orbital"},{"n":"Tectonic Payload","v":0,"pre":"NewMiss"},{"n":"Fungal Payload","v":0,"pre":"NewMiss"}],"armor":[{"n":"Synthmetal Armor","v":2,"pre":"Indust"},{"n":"Plasma Steel Armor","v":3,"pre":"Chemist"},{"n":"Silksteel Armor","v":4,"pre":"Alloys"},{"n":"Photon Wall","v":5,"pre":"DocSec"},{"n":"Probability Sheath","v":6,"pre":"ProbMec"},{"n":"Neutronium Armor","v":8,"pre":"MatComp"},{"n":"Antimatter Plate","v":10,"pre":"NanEdit"},{"n":"Stasis Generator","v":12,"pre":"TempMec"},{"n":"Psi Defense","v":-1,"pre":"Eudaim"},{"n":"Pulse 3 Armor","v":3,"pre":"AdapDoc"},{"n":"Resonance 3 Armor","v":3,"pre":"FldMod"},{"n":"Pulse 8 Armor","v":8,"pre":"Solids"},{"n":"Resonance 8 Armor","v":8,"pre":"SentRes"}],"abil":[{"n":"Super Former","pre":"EcoEng2","d":"Terraform rate doubled"},{"n":"Deep Radar","pre":"MilAlg","d":"Sees 2 spaces"},{"n":"Cloaking Device","pre":"Surface","d":"Invisible; Ignores ZOCs"},{"n":"Amphibious Pods","pre":"DocInit","d":"Attacks from ship"},{"n":"Drop Pods","pre":"MindMac","d":"Makes air drops"},{"n":"Air Superiority","pre":"DocAir","d":"Attacks air units"},{"n":"Deep Pressure Hull","pre":"Metal","d":"Operates underwater"},{"n":"Carrier Deck","pre":"Metal","d":"Mobile Airbase"},{"n":"AAA Tracking","pre":"MilAlg","d":"x2 vs. air attacks"},{"n":"Comm Jammer","pre":"Subat","d":"+50% vs. fast units"},{"n":"Antigrav Struts","pre":"Gravity","d":"+1 movement rate (or +Reactor*2 for Air)"},{"n":"Empath Song","pre":"CentEmp","d":"+50% attack vs. Psi"},{"n":"Polymorphic Encryption","pre":"Algor","d":"x2 cost to subvert"},{"n":"Fungicide Tanks","pre":"Fossil","d":"Clear fungus at double speed"},{"n":"High Morale","pre":"Integ","d":"Gains morale upgrade"},{"n":"Heavy Artillery","pre":"Poly","d":"Bombards"},{"n":"Clean Reactor","pre":"BioEng","d":"Requires no support"},{"n":"Blink Displacer","pre":"Matter","d":"Bypass base defenses"},{"n":"Hypnotic Trance","pre":"Brain","d":"+50% defense vs. Psi"},{"n":"Nerve Gas Pods","pre":"Chemist","d":"Can +50% offense (Atrocity)"},{"n":"Repair Bay","pre":"Metal","d":"Repairs ground units on board"},{"n":"Non-Lethal Methods","pre":"Integ","d":"x2 Police powers"},{"n":"Soporific Gas Pods","pre":"Bioadap","d":"-2 Enemy morale vs. non-native"},{"n":"Dissociative Wave","pre":"CentPsi","d":"Fizzles special abilities"},{"n":"Marine Detachment","pre":"AdapDoc","d":"Capture enemy ships"},{"n":"Fuel Nanocells","pre":"MatComp","d":"Increased air range"},{"n":"Algorithmic Enhancement","pre":"NanoMin","d":"Halves probe team failure"}],"fac":[{"n":"Children's Creche","cost":50,"maint":1,"pre":"EthCalc","e":"Growth/Effic/Morale"},{"n":"Recycling Tanks","cost":40,"maint":0,"pre":"Biogen","e":"Bonus Resources"},{"n":"Perimeter Defense","cost":50,"maint":0,"pre":"DocLoy","e":"Defense +100%"},{"n":"Tachyon Field","cost":120,"maint":2,"pre":"ProbMec","e":"All Defense +100%"},{"n":"Recreation Commons","cost":40,"maint":1,"pre":"Psych","e":"Fewer Drones"},{"n":"Energy Bank","cost":80,"maint":1,"pre":"IndEcon","e":"Economy Bonus"},{"n":"Network Node","cost":80,"maint":1,"pre":"InfNet","e":"Labs Bonus"},{"n":"Biology Lab","cost":60,"maint":1,"pre":"CentEmp","e":"Research and PSI"},{"n":"Skunkworks","cost":60,"maint":1,"pre":"Subat","e":"Prototypes Free"},{"n":"Hologram Theatre","cost":60,"maint":3,"pre":"PlaNets","e":"Psych and Fewer Drones"},{"n":"Paradise Garden","cost":120,"maint":4,"pre":"SentEco","e":"+2 Talents"},{"n":"Tree Farm","cost":120,"maint":3,"pre":"EnvEcon","e":"Econ/Psych/Forest"},{"n":"Hybrid Forest","cost":240,"maint":4,"pre":"PlaEcon","e":"Econ/Psych/Forest"},{"n":"Fusion Lab","cost":120,"maint":3,"pre":"Fusion","e":"Econ and Labs Bonus"},{"n":"Quantum Lab","cost":240,"maint":4,"pre":"Quantum","e":"Econ and Labs Bonus"},{"n":"Research Hospital","cost":120,"maint":3,"pre":"Gene","e":"Labs and Psych Bonus"},{"n":"Nanohospital","cost":240,"maint":4,"pre":"HomoSup","e":"Labs and Psych Bonus"},{"n":"Robotic Assembly Plant","cost":200,"maint":4,"pre":"IndRob","e":"Minerals Bonus"},{"n":"Nanoreplicator","cost":320,"maint":6,"pre":"NanEdit","e":"Minerals Bonus"},{"n":"Quantum Converter","cost":200,"maint":5,"pre":"QuanMac","e":"Minerals Bonus"},{"n":"Genejack Factory","cost":100,"maint":2,"pre":"Viral","e":"Minerals; More Drones"},{"n":"Punishment Sphere","cost":100,"maint":2,"pre":"MilAlg","e":"No Drones/-50% Tech"},{"n":"Hab Complex","cost":80,"maint":2,"pre":"IndAuto","e":"Increase Population Limit"},{"n":"Habitation Dome","cost":160,"maint":4,"pre":"Solids","e":"Increase Population Limit"},{"n":"Pressure Dome","cost":80,"maint":0,"pre":"DocFlex","e":"Submersion/Resources"},{"n":"Command Center","cost":40,"maint":1,"pre":"Mobile","e":"+2 Morale:Land"},{"n":"Naval Yard","cost":80,"maint":2,"pre":"DocInit","e":"+2 Morale:Sea"},{"n":"Aerospace Complex","cost":80,"maint":2,"pre":"DocAir","e":"+2 Morale:Air"},{"n":"Bioenhancement Center","cost":100,"maint":2,"pre":"Neural","e":"+2 Morale:ALL"},{"n":"Centauri Preserve","cost":100,"maint":2,"pre":"CentMed","e":"Ecology Bonus"},{"n":"Temple of Planet","cost":200,"maint":3,"pre":"AlphCen","e":"Ecology Bonus"},{"n":"Psi Gate","cost":100,"maint":2,"pre":"Matter","e":"Teleport"},{"n":"Covert Ops Center","cost":100,"maint":2,"pre":"Algor","e":"Stronger Probe Teams"},{"n":"Brood Pit","cost":80,"maint":2,"pre":"CentGen","e":"Police/Morale"},{"n":"Aquafarm","cost":80,"maint":1,"pre":"PrPsych","e":"Sea Nutrients"},{"n":"Subsea Trunkline","cost":120,"maint":4,"pre":"PlaEcon","e":"Sea Minerals"},{"n":"Thermocline Transducer","cost":80,"maint":0,"pre":"AdapEco","e":"Sea Energy"},{"n":"Flechette Defense System","cost":120,"maint":2,"pre":"NewMiss","e":"Missile Defense"},{"n":"Subspace Generator","cost":600,"maint":5,"pre":"SingMec","e":"Alien Victory"},{"n":"Geosynchronous Survey Pod","cost":160,"maint":4,"pre":"NewMiss","e":"Increase sight\\sensor bonus"},{"n":"Sky Hydroponics Lab","cost":120,"maint":0,"pre":"Orbital","e":"+1 Nutrient ALL BASES"},{"n":"Nessus Mining Station","cost":120,"maint":0,"pre":"HAL9000","e":"+1 Minerals ALL BASES"},{"n":"Orbital Power Transmitter","cost":120,"maint":0,"pre":"Space","e":"+1 Energy ALL BASES"},{"n":"Orbital Defense Pod","cost":120,"maint":0,"pre":"HAL9000","e":"Missile Defense"}],"proj":[{"n":"The Human Genome Project","cost":200,"pre":"Biogen","e":"+1 Talent Each Base"},{"n":"The Command Nexus","cost":200,"pre":"DocLoy","e":"Command Center Each Base"},{"n":"The Weather Paradigm","cost":200,"pre":"Ecology","e":"Terraform Rate +50%"},{"n":"The Merchant Exchange","cost":200,"pre":"Indust","e":"+1 Energy Each Square Here"},{"n":"The Empath Guild","cost":200,"pre":"CentEmp","e":"Commlink For Every Faction"},{"n":"The Citizens' Defense Force","cost":300,"pre":"Integ","e":"Perimeter Defense Each Base"},{"n":"The Virtual World","cost":300,"pre":"PlaNets","e":"Network Nodes Help Drones"},{"n":"The Planetary Transit System","cost":300,"pre":"IndAuto","e":"New Bases Begin At Size 3"},{"n":"The Xenoempathy Dome","cost":300,"pre":"CentMed","e":"Fungus Movement Bonus"},{"n":"The Neural Amplifier","cost":300,"pre":"Neural","e":"Psi Defense +50%"},{"n":"The Maritime Control Center","cost":300,"pre":"DocInit","e":"Naval Movement +2; Naval Bases"},{"n":"The Planetary Datalinks","cost":300,"pre":"Cyber","e":"Any Tech Known To 3 Others"},{"n":"The Supercollider","cost":300,"pre":"E=Mc2","e":"Labs +100% At This Base"},{"n":"The Ascetic Virtues","cost":300,"pre":"PlaEcon","e":"Pop. Limit Relaxed; +1 POLICE"},{"n":"The Longevity Vaccine","cost":300,"pre":"BioEng","e":"Fewer Drones or More Profits"},{"n":"The Hunter-Seeker Algorithm","cost":300,"pre":"Algor","e":"Immunity to Probe Teams"},{"n":"The Pholus Mutagen","cost":400,"pre":"CentGen","e":"Ecology Bonus; Lifecycle Bonus"},{"n":"The Cyborg Factory","cost":400,"pre":"MindMac","e":"Bioenh. Center Every Base"},{"n":"The Theory of Everything","cost":400,"pre":"Unified","e":"Labs +100% At This Base"},{"n":"The Dream Twister","cost":400,"pre":"WillPow","e":"Psi Attack +50%"},{"n":"The Universal Translator","cost":400,"pre":"HomoSup","e":"Two Free Techs"},{"n":"The Network Backbone","cost":400,"pre":"DigSent","e":"+1 Lab Per Commerce/Net Node"},{"n":"The Nano Factory","cost":400,"pre":"IndRob","e":"Repair Units; Low Upgrade Costs"},{"n":"The Living Refinery","cost":400,"pre":"Space","e":"+2 SUPPORT (social)"},{"n":"The Cloning Vats","cost":500,"pre":"BioMac","e":"Population Boom At All Bases"},{"n":"The Self-Aware Colony","cost":500,"pre":"HAL9000","e":"Maintenance Halved; Extra Police"},{"n":"Clinical Immortality","cost":500,"pre":"NanEdit","e":"Extra Talent Every Base"},{"n":"The Space Elevator","cost":500,"pre":"Solids","e":"Energy +100%/Orbital Cost Halved"},{"n":"The Singularity Inductor","cost":600,"pre":"ConSing","e":"Quantum Converter Every Base"},{"n":"The Bulk Matter Transmitter","cost":600,"pre":"Matter","e":"+2 Minerals Every Base"},{"n":"The Telepathic Matrix","cost":600,"pre":"Eudaim","e":"No More Drone Riots; +2 PROBE"},{"n":"The Voice of Planet","cost":600,"pre":"Thresh","e":"Begins Ascent To Transcendence"},{"n":"The Ascent to Transcendence","cost":2000,"pre":"Thresh","e":"End of Singular Sentience Era"},{"n":"The Manifold Harmonics","cost":500,"pre":"SecMani","e":"Bonus Resources In Fungus"},{"n":"The Nethack Terminus","cost":400,"pre":"HAL9000","e":"Stronger Probe Teams"},{"n":"The Cloudbase Academy","cost":300,"pre":"MindMac","e":"Faster/Stronger Air Units"},{"n":"The Planetary Energy Grid","cost":300,"pre":"AdapEco","e":"Energy Bank At Every Base"}],"soc":[{"n":"Police State","pre":"DocLoy","e":["++POLICE","++SUPPORT","--EFFIC"]},{"n":"Democratic","pre":"EthCalc","e":["++EFFIC","++GROWTH","--SUPPORT"]},{"n":"Fundamentalist","pre":"Brain","e":["+MORALE","++PROBE","--RESEARCH"]},{"n":"Free Market","pre":"IndEcon","e":["++ECONOMY","---PLANET","-----POLICE"]},{"n":"Planned","pre":"PlaNets","e":["++GROWTH","+INDUSTRY","--EFFIC"]},{"n":"Green","pre":"CentEmp","e":["++PLANET","++EFFIC","--GROWTH"]},{"n":"Power","pre":"MilAlg","e":["++MORALE","++SUPPORT","--INDUSTRY"]},{"n":"Knowledge","pre":"Cyber","e":["++RESEARCH","+EFFIC","--PROBE"]},{"n":"Wealth","pre":"IndAuto","e":["+INDUSTRY","+ECONOMY","--MORALE"]},{"n":"Cybernetic","pre":"DigSent","e":["++EFFIC","++PLANET","++RESEARCH","---POLICE"]},{"n":"Eudaimonic","pre":"Eudaim","e":["++GROWTH","++ECONOMY","++INDUSTRY","--MORALE"]},{"n":"Thought Control","pre":"WillPow","e":["++POLICE","++MORALE","++PROBE","---SUPPORT"]}],"units":[{"n":"Mind Worms","pre":"CentEmp"},{"n":"Isle of the Deep","pre":"CentMed"},{"n":"Locusts of Chiron","pre":"CentGen"},{"n":"Sealurk","pre":"CentPsi"},{"n":"Spore Launcher","pre":"Bioadap"}]},"c":{"techs":[{"id":"Biogen","name":"Biogenetics","w":[0,3,2,2],"pre":[],"fl":"000100000"},{"id":"Indust","name":"Industrial Base","w":[2,1,3,0],"pre":[],"fl":"000000000"},{"id":"InfNet","name":"Information Networks","w":[0,3,2,1],"pre":[],"fl":"000000000"},{"id":"Physic","name":"Applied Physics","w":[4,2,1,0],"pre":[],"fl":"000000000"},{"id":"Psych","name":"Social Psych","w":[0,1,3,2],"pre":[],"fl":"000000000"},{"id":"Mobile","name":"Doctrine: Mobility","w":[2,0,0,3],"pre":[],"fl":"000000000"},{"id":"Ecology","name":"Centauri Ecology","w":[0,1,2,3],"pre":[],"fl":"100000000"},{"id":"Super","name":"Superconductor","w":[4,2,0,0],"pre":["OptComp","Indust"],"fl":"000000000"},{"id":"Chaos","name":"Nonlinear Mathematics","w":[4,3,0,0],"pre":["Physic","InfNet"],"fl":"000000000"},{"id":"E=Mc2","name":"Applied Relativity","w":[1,3,2,0],"pre":["Super","Subat"],"fl":"000000000"},{"id":"Fusion","name":"Fusion Power","w":[3,4,3,1],"pre":["Algor","Super"],"fl":"000000000"},{"id":"Alloys","name":"Silksteel Alloys","w":[3,0,4,2],"pre":["Subat","IndAuto"],"fl":"000000000"},{"id":"Subat","name":"Advanced Subatomic Theory","w":[2,3,2,0],"pre":["Chemist","Poly"],"fl":"000000000"},{"id":"Chemist","name":"High Energy Chemistry","w":[3,1,2,0],"pre":["Indust","Physic"],"fl":"000000000"},{"id":"Surface","name":"Frictionless Surfaces","w":[1,3,2,0],"pre":["Unified","IndRob"],"fl":"000000000"},{"id":"Metal","name":"Nanometallurgy","w":[1,1,0,3],"pre":["ProbMec","DocInit"],"fl":"000000000"},{"id":"String","name":"Superstring Theory","w":[3,2,0,1],"pre":["Chaos","Cyber"],"fl":"000000000"},{"id":"MilAlg","name":"Advanced Military Algorithms","w":[3,0,1,2],"pre":["DocFlex","OptComp"],"fl":"000000000"},{"id":"Magnets","name":"Monopole Magnets","w":[1,1,5,0],"pre":["String","Alloys"],"fl":"000000000"},{"id":"MatComp","name":"Matter Compression","w":[3,1,2,0],"pre":["Metal","NanoMin"],"fl":"000000000"},{"id":"Unified","name":"Unified Field Theory","w":[4,3,0,1],"pre":["Magnets","E=Mc2"],"fl":"000000000"},{"id":"Gravity","name":"Graviton Theory","w":[3,1,0,3],"pre":["QuanMac","MindMac"],"fl":"000000000"},{"id":"Poly","name":"Polymorphic Software","w":[2,3,1,0],"pre":["Indust","InfNet"],"fl":"000000010"},{"id":"AGrav","name":"Applied Gravitonics","w":[3,1,0,4],"pre":["Gravity","DigSent"],"fl":"000000000"},{"id":"Quantum","name":"Quantum Power","w":[3,4,3,0],"pre":["Surface","PlaEcon"],"fl":"000000000"},{"id":"SingMec","name":"Singularity Mechanics","w":[1,4,3,0],"pre":["Create","HAL9000"],"fl":"000000000"},{"id":"ConSing","name":"Controlled Singularity","w":[4,1,2,0],"pre":["SingMec","AGrav"],"fl":"000000000"},{"id":"TempMec","name":"Temporal Mechanics","w":[0,1,3,2],"pre":["Eudaim","Matter"],"fl":"001000000"},{"id":"ProbMec","name":"Probability Mechanics","w":[1,1,3,2],"pre":["DocSec","Algor"],"fl":"000000000"},{"id":"Algor","name":"Pre-Sentient Algorithms","w":[2,4,3,2],"pre":["MilAlg","Cyber"],"fl":"000000010"},{"id":"Solids","name":"Super Tensile Solids","w":[1,0,5,2],"pre":["MatComp","Space"],"fl":"000000000"},{"id":"PlaNets","name":"Planetary Networks","w":[0,4,3,1],"pre":["InfNet"],"fl":"000000000"},{"id":"DigSent","name":"Digital Sentience","w":[0,4,3,2],"pre":["IndRob","MindMac"],"fl":"000000010"},{"id":"HAL9000","name":"Self-Aware Machines","w":[0,4,3,3],"pre":["Space","DigSent"],"fl":"000000010"},{"id":"DocInit","name":"Doctrine: Initiative","w":[2,0,0,4],"pre":["DocFlex","IndAuto"],"fl":"000000000"},{"id":"DocFlex","name":"Doctrine: Flexibility","w":[2,0,1,4],"pre":["Mobile"],"fl":"000000000"},{"id":"Integ","name":"Intellectual Integrity","w":[0,1,3,4],"pre":["EthCalc","DocLoy"],"fl":"000000000"},{"id":"Fossil","name":"Synthetic Fossil Fuels","w":[1,0,2,4],"pre":["Chemist","Gene"],"fl":"000000000"},{"id":"DocAir","name":"Doctrine: Air Power","w":[3,0,3,4],"pre":["Fossil","DocFlex"],"fl":"000000000"},{"id":"DocSec","name":"Photon/Wave Mechanics","w":[3,2,2,0],"pre":["E=Mc2","Alloys"],"fl":"000000000"},{"id":"MindMac","name":"Mind/Machine Interface","w":[4,0,2,2],"pre":["DocAir","Neural"],"fl":"000000010"},{"id":"NanoMin","name":"Nanominiaturization","w":[1,0,4,3],"pre":["Magnets","SupLube"],"fl":"000000000"},{"id":"DocLoy","name":"Doctrine: Loyalty","w":[3,0,2,2],"pre":["Mobile","Psych"],"fl":"000000000"},{"id":"EthCalc","name":"Ethical Calculus","w":[0,1,3,3],"pre":["Psych"],"fl":"000000000"},{"id":"IndEcon","name":"Industrial Economics","w":[0,0,5,2],"pre":["Indust"],"fl":"000000100"},{"id":"IndAuto","name":"Industrial Automation","w":[0,1,4,3],"pre":["IndEcon","PlaNets"],"fl":"000000100"},{"id":"CentMed","name":"Centauri Meditation","w":[0,0,2,4],"pre":["EcoEng","CentEmp"],"fl":"001000000"},{"id":"Brain","name":"Secrets of the Human Brain","w":[1,5,0,3],"pre":["Psych","Biogen"],"fl":"000000001"},{"id":"Gene","name":"Gene Splicing","w":[0,2,4,3],"pre":["Biogen","EthCalc"],"fl":"000100000"},{"id":"BioEng","name":"Bio-Engineering","w":[0,2,3,2],"pre":["Gene","Neural"],"fl":"000100000"},{"id":"BioMac","name":"Biomachinery","w":[3,1,4,1],"pre":["MindMac","Viral"],"fl":"000100000"},{"id":"Neural","name":"Neural Grafting","w":[3,1,1,1],"pre":["Brain","IndAuto"],"fl":"000000000"},{"id":"Cyber","name":"Cyberethics","w":[1,3,4,0],"pre":["PlaNets","Integ"],"fl":"000000000"},{"id":"Eudaim","name":"Eudaimonia","w":[0,0,3,4],"pre":["SentEco","WillPow"],"fl":"000000000"},{"id":"WillPow","name":"The Will to Power","w":[0,3,1,4],"pre":["HomoSup","CentPsi"],"fl":"000000000"},{"id":"Thresh","name":"Threshold of Transcendence","w":[0,1,3,4],"pre":["Create","TempMec"],"fl":"010000000"},{"id":"Matter","name":"Matter Transmission","w":[1,0,3,2],"pre":["NanEdit","AlphCen"],"fl":"010000000"},{"id":"CentEmp","name":"Centauri Empathy","w":[0,1,0,6],"pre":["Brain","Ecology"],"fl":"000000000"},{"id":"EnvEcon","name":"Environmental Economics","w":[0,0,4,3],"pre":["IndEcon","EcoEng"],"fl":"000000100"},{"id":"EcoEng","name":"Ecological Engineering","w":[0,0,3,4],"pre":["Ecology","Gene"],"fl":"000000000"},{"id":"PlaEcon","name":"Planetary Economics","w":[0,0,4,3],"pre":["EnvEcon","Integ"],"fl":"000000100"},{"id":"EcoEng2","name":"Adv. Ecological Engineering","w":[0,0,4,2],"pre":["Fusion","EnvEcon"],"fl":"000000000"},{"id":"CentPsi","name":"Centauri Psi","w":[0,1,1,6],"pre":["CentGen","EcoEng2"],"fl":"100000000"},{"id":"AlphCen","name":"Secrets of Alpha Centauri","w":[0,4,0,2],"pre":["CentPsi","SentEco"],"fl":"001001001"},{"id":"Create","name":"Secrets of Creation","w":[1,4,1,0],"pre":["Unified","WillPow"],"fl":"000000001"},{"id":"Space","name":"Advanced Spaceflight","w":[2,4,2,3],"pre":["Orbital","SupLube"],"fl":"000000000"},{"id":"HomoSup","name":"Homo Superior","w":[3,2,1,4],"pre":["BioMac","DocInit"],"fl":"000000000"},{"id":"SupLube","name":"Organic Superlubricant","w":[3,1,2,0],"pre":["Fusion","Fossil"],"fl":"000000000"},{"id":"QuanMac","name":"Quantum Machinery","w":[3,1,4,0],"pre":["Quantum","Metal"],"fl":"000000000"},{"id":"NanEdit","name":"Matter Editation","w":[1,2,3,1],"pre":["HAL9000","Solids"],"fl":"000100000"},{"id":"OptComp","name":"Optical Computers","w":[2,4,1,0],"pre":["Physic","Poly"],"fl":"000000000"},{"id":"IndRob","name":"Industrial Nanorobotics","w":[3,1,8,1],"pre":["NanoMin","IndAuto"],"fl":"000000100"},{"id":"CentGen","name":"Centauri Genetics","w":[0,2,0,5],"pre":["CentMed","Viral"],"fl":"010000000"},{"id":"SentEco","name":"Sentient Econometrics","w":[1,1,3,4],"pre":["PlaEcon","DigSent"],"fl":"000000100"},{"id":"Viral","name":"Retroviral Engineering","w":[4,2,0,2],"pre":["BioEng","MilAlg"],"fl":"000110000"},{"id":"Orbital","name":"Orbital Spaceflight","w":[0,4,3,3],"pre":["DocAir","Algor"],"fl":"000000000"},{"id":"TranT","name":"Transcendent Thought","w":[0,2,0,0],"pre":["Thresh","ConSing"],"fl":"000000000"}],"chassis":[{"n":"Speeder","speed":2,"pre":"Mobile"},{"n":"Hovertank","speed":3,"pre":"NanoMin"},{"n":"Foil","speed":4,"pre":"DocFlex"},{"n":"Cruiser","speed":6,"pre":"DocInit"},{"n":"Needlejet","speed":8,"pre":"DocAir"},{"n":"'Copter","speed":8,"pre":"MindMac"},{"n":"Gravship","speed":8,"pre":"Gravity"},{"n":"Missile","speed":12,"pre":"Orbital"}],"reactors":[{"n":"Fusion Reactor","pre":"Fusion"},{"n":"Quantum Chamber","pre":"Quantum"},{"n":"Singularity Engine","pre":"SingMec"}],"weapons":[{"n":"Laser","v":2,"pre":"Physic"},{"n":"Particle Impactor","v":4,"pre":"Chaos"},{"n":"Gatling Laser","v":5,"pre":"Super"},{"n":"Missile Launcher","v":6,"pre":"Fossil"},{"n":"Chaos Gun","v":8,"pre":"String"},{"n":"Fusion Laser","v":10,"pre":"SupLube"},{"n":"Tachyon Bolt","v":12,"pre":"Unified"},{"n":"Plasma Shard","v":13,"pre":"Space"},{"n":"Quantum Laser","v":16,"pre":"QuanMac"},{"n":"Graviton Gun","v":20,"pre":"AGrav"},{"n":"Singularity Laser","v":24,"pre":"ConSing"},{"n":"Psi Attack","v":-1,"pre":"CentPsi"},{"n":"Planet Buster","v":99,"pre":"Orbital"},{"n":"Terraforming Unit","v":0,"pre":"Ecology"},{"n":"Troop Transport","v":0,"pre":"DocFlex"},{"n":"Supply Transport","v":0,"pre":"IndAuto"},{"n":"Probe Team","v":0,"pre":"PlaNets"},{"n":"Conventional Payload","v":12,"pre":"Orbital"}],"armor":[{"n":"Synthmetal Armor","v":2,"pre":"Indust"},{"n":"Plasma Steel Armor","v":3,"pre":"Chemist"},{"n":"Silksteel Armor","v":4,"pre":"Alloys"},{"n":"Photon Wall","v":5,"pre":"DocSec"},{"n":"Probability Sheath","v":6,"pre":"ProbMec"},{"n":"Neutronium Armor","v":8,"pre":"MatComp"},{"n":"Antimatter Plate","v":10,"pre":"NanEdit"},{"n":"Stasis Generator","v":12,"pre":"TempMec"},{"n":"Psi Defense","v":-1,"pre":"Eudaim"}],"abil":[{"n":"Super Former","pre":"EcoEng2","d":"Terraform rate doubled"},{"n":"Deep Radar","pre":"MilAlg","d":"Sees 2 spaces"},{"n":"Cloaking Device","pre":"Surface","d":"Invisible; Ignores ZOCs"},{"n":"Amphibious Pods","pre":"DocInit","d":"Attacks from ship"},{"n":"Drop Pods","pre":"MindMac","d":"Makes air drops"},{"n":"Air Superiority","pre":"DocAir","d":"Attacks air units"},{"n":"Deep Pressure Hull","pre":"Metal","d":"Operates underwater"},{"n":"Carrier Deck","pre":"Metal","d":"Mobile Airbase"},{"n":"AAA Tracking","pre":"MilAlg","d":"x2 vs. air attacks"},{"n":"Comm Jammer","pre":"Subat","d":"+50% vs. fast units"},{"n":"Antigrav Struts","pre":"Gravity","d":"+1 movement rate (or +Reactor*2 for Air)"},{"n":"Empath Song","pre":"CentEmp","d":"+50% attack vs. Psi"},{"n":"Polymorphic Encryption","pre":"Algor","d":"x2 cost to subvert"},{"n":"Fungicide Tanks","pre":"Fossil","d":"Clear fungus at double speed"},{"n":"High Morale","pre":"Integ","d":"Gains morale upgrade"},{"n":"Heavy Artillery","pre":"Poly","d":"Bombards"},{"n":"Clean Reactor","pre":"BioEng","d":"Requires no support"},{"n":"Blink Displacer","pre":"Matter","d":"Bypass base defenses"},{"n":"Hypnotic Trance","pre":"Brain","d":"+50% defense vs. PSI"},{"n":"Nerve Gas Pods","pre":"Chemist","d":"Can +50% offense (Atrocity)"},{"n":"Repair Bay","pre":"Metal","d":"Repairs ground units on board"},{"n":"Non-Lethal Methods","pre":"Integ","d":"x2 Police powers"}],"fac":[{"n":"Children's Creche","cost":50,"maint":1,"pre":"EthCalc","e":"Growth/Effic/Morale"},{"n":"Recycling Tanks","cost":40,"maint":0,"pre":"Biogen","e":"Bonus Resources"},{"n":"Perimeter Defense","cost":50,"maint":0,"pre":"DocLoy","e":"Defense +100%"},{"n":"Tachyon Field","cost":120,"maint":2,"pre":"ProbMec","e":"All Defense +100%"},{"n":"Recreation Commons","cost":40,"maint":1,"pre":"Psych","e":"Fewer Drones"},{"n":"Energy Bank","cost":80,"maint":1,"pre":"IndEcon","e":"Economy Bonus"},{"n":"Network Node","cost":80,"maint":1,"pre":"InfNet","e":"Labs Bonus"},{"n":"Biology Lab","cost":60,"maint":1,"pre":"CentEmp","e":"Research and PSI"},{"n":"Skunkworks","cost":60,"maint":1,"pre":"Subat","e":"Prototypes Free"},{"n":"Hologram Theatre","cost":60,"maint":3,"pre":"PlaNets","e":"Psych and Fewer Drones"},{"n":"Paradise Garden","cost":120,"maint":4,"pre":"SentEco","e":"+2 Talents"},{"n":"Tree Farm","cost":120,"maint":3,"pre":"EnvEcon","e":"Econ/Psych/Forest"},{"n":"Hybrid Forest","cost":240,"maint":4,"pre":"PlaEcon","e":"Econ/Psych/Forest"},{"n":"Fusion Lab","cost":120,"maint":3,"pre":"Fusion","e":"Econ and Labs Bonus"},{"n":"Quantum Lab","cost":240,"maint":4,"pre":"Quantum","e":"Econ and Labs Bonus"},{"n":"Research Hospital","cost":120,"maint":3,"pre":"Gene","e":"Labs and Psych Bonus"},{"n":"Nanohospital","cost":240,"maint":4,"pre":"HomoSup","e":"Labs and Psych Bonus"},{"n":"Robotic Assembly Plant","cost":200,"maint":4,"pre":"IndRob","e":"Minerals Bonus"},{"n":"Nanoreplicator","cost":320,"maint":6,"pre":"NanEdit","e":"Minerals Bonus"},{"n":"Quantum Converter","cost":200,"maint":5,"pre":"QuanMac","e":"Minerals Bonus"},{"n":"Genejack Factory","cost":100,"maint":2,"pre":"Viral","e":"Minerals; More Drones"},{"n":"Punishment Sphere","cost":100,"maint":2,"pre":"MilAlg","e":"No Drones/-50% Tech"},{"n":"Hab Complex","cost":80,"maint":2,"pre":"IndAuto","e":"Increase Population Limit"},{"n":"Habitation Dome","cost":160,"maint":4,"pre":"Solids","e":"Increase Population Limit"},{"n":"Pressure Dome","cost":80,"maint":0,"pre":"DocFlex","e":"Submersion/Resources"},{"n":"Command Center","cost":40,"maint":1,"pre":"Mobile","e":"+2 Morale:Land"},{"n":"Naval Yard","cost":80,"maint":2,"pre":"DocInit","e":"+2 Morale:Sea"},{"n":"Aerospace Complex","cost":80,"maint":2,"pre":"DocAir","e":"+2 Morale:Air"},{"n":"Bioenhancement Center","cost":100,"maint":2,"pre":"Neural","e":"+2 Morale:ALL"},{"n":"Centauri Preserve","cost":100,"maint":2,"pre":"CentMed","e":"Ecology Bonus"},{"n":"Temple of Planet","cost":200,"maint":3,"pre":"AlphCen","e":"Ecology Bonus"},{"n":"Psi Gate","cost":100,"maint":2,"pre":"Matter","e":"Teleport"},{"n":"Sky Hydroponics Lab","cost":120,"maint":0,"pre":"Orbital","e":"+1 Nutrient ALL BASES"},{"n":"Nessus Mining Station","cost":120,"maint":0,"pre":"HAL9000","e":"+1 Minerals ALL BASES"},{"n":"Orbital Power Transmitter","cost":120,"maint":0,"pre":"Space","e":"+1 Energy ALL BASES"},{"n":"Orbital Defense Pod","cost":120,"maint":0,"pre":"HAL9000","e":"Missile Defense"}],"proj":[{"n":"The Human Genome Project","cost":200,"pre":"Biogen","e":"+1 Talent Each Base"},{"n":"The Command Nexus","cost":200,"pre":"DocLoy","e":"Command Center Each Base"},{"n":"The Weather Paradigm","cost":200,"pre":"Ecology","e":"Terraform Rate +50%"},{"n":"The Merchant Exchange","cost":200,"pre":"Indust","e":"+1 Energy Each Square Here"},{"n":"The Empath Guild","cost":200,"pre":"CentEmp","e":"Commlink For Every Faction"},{"n":"The Citizens' Defense Force","cost":300,"pre":"Integ","e":"Perimeter Defense Each Base"},{"n":"The Virtual World","cost":300,"pre":"PlaNets","e":"Network Nodes Help Drones"},{"n":"The Planetary Transit System","cost":300,"pre":"IndAuto","e":"New Bases Begin At Size 3"},{"n":"The Xenoempathy Dome","cost":300,"pre":"CentMed","e":"Fungus Movement Bonus"},{"n":"The Neural Amplifier","cost":300,"pre":"Neural","e":"Psi Defense +50%"},{"n":"The Maritime Control Center","cost":300,"pre":"DocInit","e":"Naval Movement +2; Naval Bases"},{"n":"The Planetary Datalinks","cost":300,"pre":"Cyber","e":"Any Tech Known To 3 Others"},{"n":"The Supercollider","cost":300,"pre":"E=Mc2","e":"Labs +100% At This Base"},{"n":"The Ascetic Virtues","cost":300,"pre":"PlaEcon","e":"Pop. Limit Relaxed; +1 POLICE"},{"n":"The Longevity Vaccine","cost":300,"pre":"BioEng","e":"Fewer Drones or More Profits"},{"n":"The Hunter-Seeker Algorithm","cost":300,"pre":"Algor","e":"Immunity to Probe Teams"},{"n":"The Pholus Mutagen","cost":400,"pre":"CentGen","e":"Ecology Bonus; Lifecycle Bonus"},{"n":"The Cyborg Factory","cost":400,"pre":"MindMac","e":"Bioenh. Center Every Base"},{"n":"The Theory of Everything","cost":400,"pre":"Unified","e":"Labs +100% At This Base"},{"n":"The Dream Twister","cost":400,"pre":"WillPow","e":"Psi Attack +50%"},{"n":"The Universal Translator","cost":400,"pre":"HomoSup","e":"Two Free Techs"},{"n":"The Network Backbone","cost":400,"pre":"DigSent","e":"+1 Lab Per Commerce/Net Node"},{"n":"The Nano Factory","cost":400,"pre":"IndRob","e":"Repair Units; Low Upgrade Costs"},{"n":"The Living Refinery","cost":400,"pre":"Space","e":"+2 SUPPORT (social)"},{"n":"The Cloning Vats","cost":500,"pre":"BioMac","e":"Population Boom At All Bases"},{"n":"The Self-Aware Colony","cost":500,"pre":"HAL9000","e":"Maintenance Halved; Extra Police"},{"n":"Clinical Immortality","cost":500,"pre":"NanEdit","e":"Extra Talent Every Base"},{"n":"The Space Elevator","cost":500,"pre":"Solids","e":"Energy +100%/Orbital Cost Halved"},{"n":"The Singularity Inductor","cost":600,"pre":"ConSing","e":"Quantum Converter Every Base"},{"n":"The Bulk Matter Transmitter","cost":600,"pre":"Matter","e":"+2 Minerals Every Base"},{"n":"The Telepathic Matrix","cost":600,"pre":"Eudaim","e":"No More Drone Riots; +2 PROBE"},{"n":"The Voice of Planet","cost":600,"pre":"Thresh","e":"Begins Ascent To Transcendence"},{"n":"The Ascent to Transcendence","cost":2000,"pre":"Thresh","e":"End of Human Era"}],"soc":[{"n":"Police State","pre":"DocLoy","e":["++POLICE","++SUPPORT","--EFFIC"]},{"n":"Democratic","pre":"EthCalc","e":["++EFFIC","++GROWTH","--SUPPORT"]},{"n":"Fundamentalist","pre":"Brain","e":["+MORALE","++PROBE","--RESEARCH"]},{"n":"Free Market","pre":"IndEcon","e":["++ECONOMY","---PLANET","-----POLICE"]},{"n":"Planned","pre":"PlaNets","e":["++GROWTH","+INDUSTRY","--EFFIC"]},{"n":"Green","pre":"CentEmp","e":["++PLANET","++EFFIC","--GROWTH"]},{"n":"Power","pre":"MilAlg","e":["++MORALE","++SUPPORT","--INDUSTRY"]},{"n":"Knowledge","pre":"Cyber","e":["++RESEARCH","+EFFIC","--PROBE"]},{"n":"Wealth","pre":"IndAuto","e":["+INDUSTRY","+ECONOMY","--MORALE"]},{"n":"Cybernetic","pre":"DigSent","e":["++EFFIC","++PLANET","++RESEARCH","---POLICE"]},{"n":"Eudaimonic","pre":"Eudaim","e":["++GROWTH","++ECONOMY","++INDUSTRY","--MORALE"]},{"n":"Thought Control","pre":"WillPow","e":["++POLICE","++MORALE","++PROBE","---SUPPORT"]}],"units":[{"n":"Mind Worms","pre":"CentEmp"},{"n":"Isle of the Deep","pre":"CentMed"},{"n":"Locusts of Chiron","pre":"CentGen"}]}};
+
+const CATS = {E:'Explore',D:'Discover',B:'Build',C:'Conquer'};
+const FACTIONS = [
+ ['gaians','Gaians · Deirdre','c',['Ecology']],
+ ['hive','Human Hive · Yang','c',['DocLoy']],
+ ['univ','University · Zakharov','c',['InfNet']],
+ ['morgan','Morganites · Morgan','c',['Indust']],
+ ['spartans','Spartans · Santiago','c',['Mobile']],
+ ['believe','Believers · Miriam','c',['Psych']],
+ ['peace','Peacekeepers · Lal','c',['Biogen']],
+ ['cyborg','Cybernetic Consciousness · Aki Zeta-5','x',['Physic','InfNet']],
+ ['pirates','Nautilus Pirates · Svensgaard','x',['Mobile','DocFlex']],
+ ['drone','Free Drones · Domai','x',['Indust']],
+ ['angels','Data Angels · Roze','x',['InfNet','PlaNets']],
+ ['fungboy','Cult of Planet · Cha Dawn','x',['Ecology','Psych']],
+ ['caretake','Caretakers · H\'minee','x',['Biogen','InfNet','Ecology','PrPsych','FldMod']],
+ ['usurper','Usurpers · Marr','x',['Ecology','Physic','Biogen','PrPsych','FldMod']]
+];
+
+/* Playstyles. Score string order below: builder, research, conquer, expand, planet, probe, navy, fortress */
+const STYLES = [
+ {k:'builder',n:'Builder',d:'Big bases, heavy terraforming, energy and infrastructure. Out-produce everyone.',
+  se:'Democratic, then Planned or Free Market, then Wealth',
+  keys:[['IndAuto','Supply crawlers, Hab Complex and the Wealth value. The builder\'s first big goal.'],['Gene','Lifts the nutrient cap; Research Hospital'],['EcoEng','Lifts the mineral cap; boreholes and condensers'],['EnvEcon','Lifts the energy cap; Tree Farm'],['Fusion','Fusion Lab and the reactor that doubles unit strength']]},
+ {k:'research',n:'Tech racer',d:'Stay a tier ahead so everything you field outclasses what it meets.',
+  se:'Democratic, then Knowledge',
+  keys:[['InfNet','Network Node in every base'],['PlaNets','Virtual World; probe teams to guard your lead'],['Brain','A "Secrets" tech: first to discover gets a free tech'],['Cyber','Knowledge value and the Planetary Datalinks'],['E=Mc2','The Supercollider'],['Fusion','Fusion Lab']]},
+ {k:'conquer',n:'Conqueror',d:'Hit early and keep hitting. Take bases instead of building them.',
+  se:'Police State or Fundamentalist, then Power',
+  keys:[['Chaos','Particle Impactor, the first weapon that cracks defended bases'],['DocLoy','Command Nexus, Perimeter Defense, Police State'],['Fossil','Missile Launcher'],['DocAir','Needlejets. Air power decides most mid-game wars.'],['MindMac','Choppers, drop pods, Cyborg Factory'],['Fusion','Fusion reactor doubles every unit\'s hit points']]},
+ {k:'expand',n:'Sprawler',d:'Many bases, grabbed fast and packed close. Land is the resource.',
+  se:'Planned for growth early; Democratic once bases are safe',
+  keys:[['Ecology','Formers on turn one'],['Biogen','Recycling Tanks'],['EthCalc','Children\'s Creche and Democratic'],['PlaNets','Planned economics for +2 GROWTH'],['IndAuto','Planetary Transit System, Hab Complex'],['Psych','Recreation Commons to hold down drones']]},
+ {k:'planet',n:'Planet\'s ally',d:'Mind worms, fungus and Green economics. Let the planet do the fighting.',
+  se:'Green as soon as you have it; avoid Free Market',
+  keys:[['CentEmp','Green economics, mind worm breeding, Biology Lab'],['Brain','Needed for Empathy; Hypnotic Trance'],['CentMed','Xenoempathy Dome, Isles of the Deep, Centauri Preserve'],['CentGen','Locusts of Chiron, Pholus Mutagen'],['CentPsi','Psi Attack weapon; fungus becomes easy ground']]},
+ {k:'probe',n:'Spymaster',d:'Steal tech, subvert bases, sabotage projects. Let others pay for research.',
+  se:'Fundamentalist for +2 PROBE',
+  keys:[['PlaNets','Probe teams'],['Brain','Fundamentalist politics'],['Poly','Better probe team success'],['Algor','Hunter-Seeker Algorithm, Polymorphic Encryption'],['MindMac','Better probe teams; drop pods to deliver them']]},
+ {k:'navy',n:'Sea and sky',d:'Own the water and the air. Strike anywhere, be reachable nowhere.',
+  se:'Whatever feeds industry; Power once the fighting starts',
+  keys:[['DocFlex','Foils, transports, sea bases, Pressure Dome'],['DocInit','Cruisers, Naval Yard, Maritime Control Center'],['DocAir','Needlejets and the Aerospace Complex'],['MindMac','Choppers; Cloudbase Academy in Alien Crossfire'],['Metal','Carrier decks and submarines'],['PrPsych','Aquafarm for big sea bases']]},
+ {k:'fortress',n:'Fortress',d:'Bases nobody can crack, then win the long game behind the walls.',
+  se:'Police State early if pressed; Democratic and Knowledge once secure',
+  keys:[['DocLoy','Perimeter Defense'],['Integ','Citizens\' Defense Force; trained and police units'],['Alloys','Silksteel armor'],['DocSec','Photon Wall'],['MilAlg','AAA tracking and bunkers against air power'],['ProbMec','Tachyon Field'],['Algor','Hunter-Seeker Algorithm shuts out probe teams']]}
+];
+
+const PROJ = {
+ 'The Human Genome Project':['32130001','One extra talent in every base. Early drone control for free.'],
+ 'The Command Nexus':['00310002','A Command Center in every base, with no upkeep: +2 morale for land units.'],
+ 'The Weather Paradigm':['31021001','Formers work 50% faster and can build condensers, boreholes and other advanced terraforming before you have the tech.'],
+ 'The Merchant Exchange':['22000001','+1 energy on every worked square at the base that builds it. Makes one base a powerhouse.'],
+ 'The Empath Guild':['10000201','Contact with every faction, a read on their bases, and 50% more votes for Planetary Governor.'],
+ "The Citizens' Defense Force":['10020003','A Perimeter Defense in every base.'],
+ 'The Virtual World':['33030001','Every Network Node also works as a Hologram Theatre. Science buildings that keep the drones quiet.'],
+ 'The Planetary Transit System':['20130000','Every new base starts at size 3.'],
+ 'The Xenoempathy Dome':['00103000','Your units move through fungus as if it were road, fungus is planted and cleared faster, and native units you breed are stronger.'],
+ 'The Neural Amplifier':['00001003','+50% defense against psi attacks, such as mind worms.'],
+ 'The Maritime Control Center':['00210030','+2 movement for every ship and a Naval Yard in every base.'],
+ 'The Planetary Datalinks':['12200201','You automatically learn any tech known to three other factions. Stronger the more players there are.'],
+ 'The Supercollider':['23000000','Doubles research at the base that builds it.'],
+ 'The Ascetic Virtues':['30120001','Bases can grow 2 sizes larger before needing a Hab Complex, and +1 POLICE.'],
+ 'The Longevity Vaccine':['20020000','Fewer drones in every base under Planned, Simple or Green economics; +50% economy at this base under Free Market.'],
+ 'The Hunter-Seeker Algorithm':['22100103','Enemy probe teams cannot act against you. Against humans this is one of the most fought-over projects.'],
+ 'The Pholus Mutagen':['10003000','Halves the ecological damage your bases cause and makes your native units stronger.'],
+ 'The Cyborg Factory':['00300012','A Bioenhancement Center in every base: +2 morale for every unit you build.'],
+ 'The Theory of Everything':['23000000','Doubles research at the base that builds it. Stacks with the Supercollider.'],
+ 'The Dream Twister':['00103000','+50% to all your psi attacks.'],
+ 'The Universal Translator':['03000000','Two free techs on completion, and alien artifacts can always be cashed in at this base.'],
+ 'The Network Backbone':['13000000','Extra research at this base for commerce and for every Network Node on Planet. Removes the downside of Cybernetic society.'],
+ 'The Nano Factory':['00300021','Units repair fully anywhere, and upgrading units costs half.'],
+ 'The Living Refinery':['00320011','+2 SUPPORT: more units per base before they cost minerals.'],
+ 'The Cloning Vats':['31230000','Permanent population boom in every base. Also cancels the downsides of Power and Thought Control.'],
+ 'The Self-Aware Colony':['30020001','Halves facility upkeep in every base and adds extra policing.'],
+ 'Clinical Immortality':['20020000','One extra talent in every base and double votes for Planetary Governor.'],
+ 'The Space Elevator':['31000010','Doubles energy at this base, halves the cost of satellites everywhere, and lets you drop units from orbit.'],
+ 'The Singularity Inductor':['30100000','A Quantum Converter in every base: +50% minerals.'],
+ 'The Bulk Matter Transmitter':['20130000','Extra minerals in every base.'],
+ 'The Telepathic Matrix':['20120300','No more drone riots, and +2 PROBE.'],
+ 'The Voice of Planet':['22002000','Starts the Ascent to Transcendence. Once built, every faction may build the Ascent.'],
+ 'The Ascent to Transcendence':['33002000','Wins the game. Costs 2,000 minerals.'],
+ 'The Manifold Harmonics':['10003000','Fungus squares yield more nutrients, minerals and energy the higher your PLANET rating.'],
+ 'The Nethack Terminus':['00000300','Better, cheaper probe team actions.'],
+ 'The Cloudbase Academy':['00300030','An Aerospace Complex in every base and faster air units.'],
+ 'The Planetary Energy Grid':['31020000','An Energy Bank in every base.']
+};
+
+const FAC = {
+ "Children's Creche":'+2 GROWTH and +1 EFFIC at the base',
+ 'Recycling Tanks':'+1 nutrient, mineral and energy in the base square',
+ 'Perimeter Defense':'Doubles defense against land attack',
+ 'Tachyon Field':'+100% defense, on top of Perimeter Defense',
+ 'Recreation Commons':'Two fewer drones',
+ 'Energy Bank':'+50% economy',
+ 'Network Node':'+50% labs; cash in an alien artifact',
+ 'Biology Lab':'+2 labs; stronger native units from this base',
+ 'Skunkworks':'No extra cost for prototypes',
+ 'Hologram Theatre':'Two fewer drones, +50% psych',
+ 'Paradise Garden':'Two extra talents',
+ 'Tree Farm':'+50% economy and psych; forests give +1 nutrient',
+ 'Hybrid Forest':'+50% economy and psych; forests give more',
+ 'Fusion Lab':'+50% economy and labs',
+ 'Quantum Lab':'+50% economy and labs',
+ 'Research Hospital':'+50% labs, +25% psych, one fewer drone',
+ 'Nanohospital':'+50% labs, +25% psych, one fewer drone',
+ 'Robotic Assembly Plant':'+50% minerals',
+ 'Nanoreplicator':'+50% minerals',
+ 'Quantum Converter':'+50% minerals',
+ 'Genejack Factory':'+50% minerals, one more drone',
+ 'Punishment Sphere':'No drones or talents; labs halved',
+ 'Hab Complex':'Base can grow past size 7',
+ 'Habitation Dome':'Base can grow past size 14',
+ 'Pressure Dome':'Base survives flooding; counts as Recycling Tanks',
+ 'Command Center':'+2 morale for land units built here',
+ 'Naval Yard':'+2 morale for ships; doubles defense against ships',
+ 'Aerospace Complex':'+2 morale for aircraft; doubles defense against air; needed for satellites',
+ 'Bioenhancement Center':'+2 morale for every unit built here',
+ 'Centauri Preserve':'Less ecological damage',
+ 'Temple of Planet':'Less ecological damage',
+ 'Psi Gate':'Teleport units between bases that have one',
+ 'Covert Ops Center':'Stronger probe teams from this base',
+ 'Brood Pit':'Cheaper, tougher native units',
+ 'Aquafarm':'+1 nutrient from kelp farms',
+ 'Subsea Trunkline':'+1 mineral from mining platforms',
+ 'Thermocline Transducer':'+1 energy from tidal harnesses',
+ 'Sky Hydroponics Lab':'Satellite: +1 nutrient in every base',
+ 'Nessus Mining Station':'Satellite: +1 mineral in every base',
+ 'Orbital Power Transmitter':'Satellite: +1 energy in every base',
+ 'Orbital Defense Pod':'Satellite: shoots down planet busters',
+ 'Flechette Defense System':'Defends the base against missiles',
+ 'Geosynchronous Survey Pod':'Wider sight and sensor bonus around the base',
+ 'Subspace Generator':'Progenitor factions: build six to win'
+};
+
+const NOTES = {
+ Ecology:['Formers can build farms, mines, solar collectors, forests, roads and sensors'],
+ Gene:['Lifts the early cap of 2 nutrients per square'],
+ EcoEng:['Lifts the early cap of 2 minerals per square','Formers: condensers, echelon mirrors, thermal boreholes, aquifers'],
+ EnvEcon:['Lifts the early cap of 2 energy per square','Formers: raise and lower terrain'],
+ EcoEng2:['Formers: soil enrichers','+1 mineral from mining platforms'],
+ Magnets:['Formers: mag tubes'],
+ MilAlg:['Formers: bunkers'],
+ DocAir:['Formers: airbases'],
+ DocFlex:['With the foil chassis you can design sea colony pods and sea formers'],
+ IndAuto:['A supply crawler disbanded into a secret project adds its full cost'],
+ Fusion:['The fusion reactor doubles unit hit points'],
+ CentEmp:['Roads can be built through fungus'],
+ CentPsi:['Fungus is easier to cross and can be improved by formers'],
+ Neural:['Units can carry two special abilities'],
+ Gravity:['Orbital insertion without the Space Elevator'],
+ PlaEcon:['Economic victory becomes possible']
+};
+const FLAGS = [[8,'First faction to discover it gets a free tech'],[7,'Probe teams succeed more often'],[6,'More income from commerce'],[5,'Reveals the map'],[4,'Allows gene warfare (an atrocity)'],[3,'Better defense against gene warfare'],[2,'+1 energy from fungus squares'],[1,'+1 mineral from fungus squares'],[0,'+1 nutrient from fungus squares']];
+
+const KEY='ac-research-planner-v1';
+const DEFAULT={rules:'x',faction:'',styles:['builder'],tp:['The Weather Paradigm','The Planetary Transit System','The Virtual World'],tt:[],known:[],taken:[],built:[],sel:null,showAll:false,example:true};
+let S=JSON.parse(JSON.stringify(DEFAULT));
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.rules) S=Object.assign(S,s);}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const $=s=>document.querySelector(s);
+const gone=n=>S.taken.includes(n)||S.built.includes(n);
+const isT=n=>S.tp.includes(n)&&!gone(n);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let R,T,LV,U,POS,COLS,KNOWN;
+function catOf(t){let b='E',m=t.w[3]; if(t.w[1]>m){b='D';m=t.w[1]} if(t.w[2]>m){b='B';m=t.w[2]} if(t.w[0]>m){b='C'} return b;}
+function build(){
+  R=DATA[S.rules]; T={}; LV={}; U={};
+  R.techs.forEach(t=>{T[t.id]=t;t.kids=[];t.cat=catOf(t);U[t.id]=[]});
+  R.techs.forEach(t=>t.pre.forEach(p=>T[p].kids.push(t.id)));
+  const lv=id=>LV[id]||(LV[id]=1+Math.max(0,...T[id].pre.map(lv)));
+  R.techs.forEach(t=>lv(t.id));
+  const add=(pre,k,n,d)=>U[pre].push({k,n,d});
+  R.proj.forEach(p=>add(p.pre,'Project',p.n,(PROJ[p.n]||[])[1]||p.e));
+  R.fac.forEach(f=>add(f.pre,'Facility',f.n,FAC[f.n]||f.e));
+  R.chassis.forEach(c=>add(c.pre,'Chassis',c.n,'Speed '+c.speed));
+  R.reactors.forEach(c=>add(c.pre,'Reactor',c.n,''));
+  R.weapons.forEach(w=>add(w.pre,w.v>0?'Weapon':'Equipment',w.n,w.v>0&&w.v<99?'Attack '+w.v:(w.v<0?'Psi attack':'')));
+  R.armor.forEach(a=>add(a.pre,'Armor',a.n,a.v>0?'Defense '+a.v:'Psi defense'));
+  R.abil.forEach(a=>add(a.pre,'Ability',a.n,a.d));
+  R.soc.forEach(s=>add(s.pre,'Society',s.n,s.e.join(' ')));
+  R.units.forEach(u=>add(u.pre,'Native',u.n,'Can be bred in your bases'));
+  R.techs.forEach(t=>{
+    (NOTES[t.id]||[]).forEach(n=>add(t.id,'Rule',n,''));
+    FLAGS.forEach(([i,txt])=>{if(t.fl[i]==='1')add(t.id,'Rule',txt,'')});
+  });
+  layout();
+}
+function layout(){
+  COLS=[]; R.techs.forEach(t=>{(COLS[LV[t.id]-1]=COLS[LV[t.id]-1]||[]).push(t.id)});
+  const maxR=Math.max(...COLS.map(c=>c.length)), y={};
+  const place=()=>COLS.forEach(c=>c.forEach((id,i)=>y[id]=i+(maxR-c.length)/2));
+  const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+  place();
+  for(let k=0;k<8;k++){
+    for(let c=1;c<COLS.length;c++){const b={};COLS[c].forEach(id=>b[id]=avg(T[id].pre.map(p=>y[p])));COLS[c].sort((a,z)=>b[a]-b[z]);place();}
+    for(let c=COLS.length-2;c>=0;c--){const b={};COLS[c].forEach(id=>{const ks=T[id].kids;b[id]=ks.length?avg(ks.map(p=>y[p])):y[id]});COLS[c].sort((a,z)=>b[a]-b[z]);place();}
+  }
+  for(let c=1;c<COLS.length;c++){const b={};COLS[c].forEach(id=>b[id]=avg(T[id].pre.map(p=>y[p])));COLS[c].sort((a,z)=>b[a]-b[z]);place();}
+  POS={}; const NW=170,NH=34,CG=62,RG=10,PX=16,PY=34;
+  COLS.forEach((c,ci)=>c.forEach(id=>POS[id]={x:PX+ci*(NW+CG),y:PY+y[id]*(NH+RG)}));
+  POS._={w:PX*2+COLS.length*(NW+CG)-CG,h:PY+maxR*(NH+RG)+8,NW,NH,CG,PX};
+}
+
+function known(){
+  const k=new Set(S.known.filter(id=>T[id]));
+  const f=FACTIONS.find(f=>f[0]===S.faction); if(f)f[3].forEach(id=>{if(T[id])k.add(id)});
+  return k;
+}
+function need(id,acc){acc=acc||new Set(); if(KNOWN.has(id)||acc.has(id))return acc; acc.add(id); T[id].pre.forEach(p=>need(p,acc)); return acc;}
+function ancestors(id,acc){acc=acc||new Set(); T[id].pre.forEach(p=>{if(!acc.has(p)){acc.add(p);ancestors(p,acc)}}); return acc;}
+function targets(){
+  const a=[]; R.proj.forEach(p=>{if(isT(p.n))a.push({label:p.n,tech:p.pre,proj:true})});
+  S.tt.forEach(id=>{if(T[id])a.push({label:T[id].name,tech:id})});
+  return a;
+}
+function plan(){
+  const done=new Set(), order=[], left=targets();
+  const rem=t=>[...need(t.tech)].filter(i=>!done.has(i));
+  const ready=[];
+  while(left.length){
+    left.sort((a,b)=>rem(a).length-rem(b).length||LV[a.tech]-LV[b.tech]);
+    const t=left.shift(), list=rem(t).sort((a,b)=>LV[a]-LV[b]);
+    list.forEach(id=>{done.add(id);order.push({id,done:[]})});
+    const step=order.find(o=>o.id===t.tech);
+    if(step)step.done.push(t); else ready.push(t);
+  }
+  return {order,ready,set:done};
+}
+function fit(name){const s=(PROJ[name]||['00000000'])[0];const v=S.styles.map(k=>+s[STYLES.findIndex(x=>x.k===k)]);return {max:Math.max(0,...v),sum:v.reduce((a,b)=>a+b,0)};}
+const FITL=['Off-plan','Handy','Strong','Core'];
+function chip(id,why){const t=T[id];return `<button class="chip ${t.cat}${KNOWN.has(id)?' known':''}" data-act="sel" data-id="${id}" data-jump="1" title="Tier ${LV[id]}, ${CATS[t.cat]}">${esc(t.name)}</button>`}
+
+function renderHead(){
+  $('#rules-x').setAttribute('aria-pressed',S.rules==='x'); $('#rules-c').setAttribute('aria-pressed',S.rules==='c');
+  const sel=$('#faction');
+  sel.innerHTML='<option value="">Not decided yet</option>'+FACTIONS.filter(f=>S.rules==='x'||f[2]==='c').map(f=>`<option value="${f[0]}"${f[0]===S.faction?' selected':''}>${esc(f[1])}</option>`).join('');
+  $('#example').innerHTML=S.example?'<p class="example">This is an example plan for a Builder. Change the playstyle, targets or faction and it becomes yours; your choices are remembered in this browser.</p>':'';
+}
+function renderStyles(){
+  $('#styles').innerHTML=STYLES.map(s=>`<button class="style" data-act="style" data-v="${s.k}" aria-pressed="${S.styles.includes(s.k)}"><b>${esc(s.n)}</b><span>${esc(s.d)}</span></button>`).join('');
+  $('#briefs').innerHTML=STYLES.filter(s=>S.styles.includes(s.k)).map(s=>`<div class="brief"><h3>${esc(s.n)}: techs to know by name</h3><ul>${s.keys.filter(k=>T[k[0]]).map(k=>`<li>${chip(k[0])}<span>${esc(k[1])}</span></li>`).join('')}</ul><p class="se"><b>Social engineering:</b> ${esc(s.se)}</p></div>`).join('');
+}
+function renderProjects(){
+  let list=R.proj.map((p,i)=>({p,i,f:fit(p.n),go:need(p.pre).size,on:isT(p.n),st:S.taken.includes(p.n)?'lost':S.built.includes(p.n)?'built':''}));
+  const fits=list.filter(x=>x.f.max>0).length;
+  list.sort((a,b)=>(a.st?1:0)-(b.st?1:0)||b.f.sum-a.f.sum||b.f.max-a.f.max||LV[a.p.pre]-LV[b.p.pre]);
+  const shown=list.filter(x=>S.showAll||x.f.max>0||x.on);
+  $('#projcount').textContent=S.styles.length?`${fits} of ${list.length} projects suit your style, best fit first. ${list.filter(x=>x.on).length} targeted${S.taken.length?', '+S.taken.length+' lost to rivals':''}${S.built.length?', '+S.built.length+' built':''}.`:'Pick a playstyle above to rank the projects.';
+  $('#showall').textContent=S.showAll?'Show only projects that fit':`Show all ${list.length} projects`;
+  $('#projs').innerHTML=shown.map(x=>{const p=x.p;return `<article class="proj${x.on?' on':''}${x.st?' gone '+x.st:x.f.max===0&&!x.on?' off':''}">
+    <header><h3>${esc(p.n)}</h3>${x.st?`<span class="fit st-${x.st}">${x.st==='lost'?'Lost to a rival':'Built'}</span>`:`<span class="fit f${x.f.max}">${FITL[x.f.max]}</span>`}</header>
+    <p class="eff">${esc((PROJ[p.n]||[0,p.e])[1])}</p>
+    <div class="meta">${chip(p.pre)}<span>Tier ${LV[p.pre]}</span><span class="${x.go?'':'go0'}">${x.go?x.go+(x.go===1?' tech':' techs')+' to go':'Ready to build'}</span><span>${p.cost.toLocaleString()} minerals</span></div>
+    <footer><span class="mini"><button class="lnk" id="lost-${x.i}" data-act="lost" data-i="${x.i}" aria-pressed="${x.st==='lost'}">${x.st==='lost'?'Undo: not lost':'A rival built it'}</button><button class="lnk" id="built-${x.i}" data-act="built" data-i="${x.i}" aria-pressed="${x.st==='built'}">${x.st==='built'?'Undo: not built':'I built it'}</button></span>${x.st?'':`<button class="btn small${x.on?'':' primary'}" id="tp-${x.i}" data-act="tp" data-i="${x.i}" aria-pressed="${x.on}">${x.on?'Remove target':'Target this'}</button>`}</footer>
+  </article>`}).join('');
+}
+let PLAN;
+function topUnlocks(id){
+  const rank={Project:0,Facility:1,Society:2,Chassis:3,Weapon:4,Armor:5,Reactor:6,Equipment:7,Native:8,Ability:9,Rule:10};
+  return U[id].slice().sort((a,b)=>rank[a.k]-rank[b.k]).filter(u=>u.k!=='Rule'&&u.k!=='Project').slice(0,4).map(u=>u.n);
+}
+function renderOrder(){
+  const o=PLAN.order, el=$('#order');
+  if(!targets().length){el.innerHTML='<li class="empty" style="display:block">Nothing targeted yet. Use “Target this” on a project above, or add a technology as a target from the tree below.</li>';$('#mix').innerHTML='';return;}
+  let html=PLAN.ready.map(t=>`<li><span class="num">now</span><span></span><div class="row"><span class="done">${t.proj?'Ready to build':'Known'}: ${esc(t.label)}</span></div></li>`).join('');
+  html+=o.map((s,i)=>{const g=topUnlocks(s.id);return `<li><span class="num">${String(i+1).padStart(2,'0')}</span><input type="checkbox" id="got-${s.id}" data-know="${s.id}" aria-label="I have ${esc(T[s.id].name)}"><div class="row">${chip(s.id)}${s.done.map(t=>`<span class="done">${t.proj?'Unlocks':'Target'}: ${esc(t.label)}</span>`).join('')}${g.length?`<span class="gets">${esc(g.join(' · '))}</span>`:''}</div></li>`}).join('');
+  el.innerHTML=html;
+  const c={E:0,D:0,B:0,C:0}; o.forEach(s=>c[T[s.id].cat]++);
+  const top=Object.keys(c).filter(k=>c[k]).sort((a,b)=>c[b]-c[a]);
+  $('#mix').innerHTML=o.length?`<b>${o.length} ${o.length===1?'tech':'techs'} to research</b><span class="mixbar" role="img" aria-label="Category mix">${top.map(k=>`<i class="bg${k}" style="width:${c[k]/o.length*100}%"></i>`).join('')}</span><span class="note">${top.map(k=>`${CATS[k]} ${c[k]}`).join(' · ')}${top.length?'. With blind research on, prioritise '+top.slice(0,2).map(k=>CATS[k]).join(' and ')+'.':''}</span>`:'<b>You have every tech your targets need.</b>';
+}
+function renderOpps(){
+  const have=id=>PLAN.set.has(id);
+  const list=R.proj.map((p,i)=>({p,i,f:fit(p.n),total:need(p.pre).size,extra:[...need(p.pre)].filter(id=>!have(id)).sort((a,b)=>LV[a]-LV[b])}))
+    .filter(x=>!gone(x.p.n)&&!S.tp.includes(x.p.n)&&x.extra.length<=2&&x.p.n!=='The Ascent to Transcendence')
+    .sort((a,b)=>a.extra.length-b.extra.length||b.f.sum-a.f.sum||a.p.cost-b.p.cost).slice(0,8);
+  $('#opps').innerHTML=`<div class="oppbox"><h3>Projects of opportunity</h3><p class="note">Untargeted projects that nobody has built yet and that sit within two techs of what you know or already plan to research. This list updates as you tick techs, whether you researched, traded or stole them.</p>${list.length?`<ul class="opps">${list.map(x=>`<li><div class="orow"><b>${esc(x.p.n)}</b><span class="fit f${x.f.max}">${FITL[x.f.max]}</span><span class="mono ${x.total?'':'go0'}">${!x.total?'Ready to build now':!x.extra.length?'No extra research: already on your route':'+'+x.extra.length+(x.extra.length===1?' tech':' techs')+' off your route'} · ${x.p.cost.toLocaleString()} minerals</span></div><div class="orow"><span class="gets">${esc(PROJ[x.p.n][1])}</span></div><div class="orow">${x.extra.map(id=>chip(id)).join('')}<button class="btn small" id="opp-${x.i}" data-act="tp" data-i="${x.i}">Target this</button></div></li>`).join('')}</ul>`:'<p class="note">Nothing close right now.</p>'}</div>`;
+}
+function renderTree(){
+  const P=POS._, anc=S.sel&&T[S.sel]?ancestors(S.sel):new Set(), planSet=PLAN.set, goals=new Set(targets().map(t=>t.tech));
+  const tp=new Set(R.proj.filter(p=>isT(p.n)).map(p=>p.pre));
+  const edges=[[],[],[],[]];
+  R.techs.forEach(t=>t.pre.forEach(p=>{
+    const a=POS[p],b=POS[t.id],x1=a.x+P.NW,y1=a.y+P.NH/2,x2=b.x,y2=b.y+P.NH/2,dx=Math.max(26,(x2-x1)*.45);
+    const d=`M${x1},${y1}C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`;
+    const isAnc=S.sel&&(t.id===S.sel||anc.has(t.id)), isKid=p===S.sel, isPlan=planSet.has(t.id);
+    const layer=isAnc?3:isKid?2:isPlan?1:0;
+    edges[layer].push(`<path class="edge${['',' plan',' kid',' anc'][layer]}" d="${d}"/>`);
+  }));
+  let html=`<svg width="${P.w}" height="${P.h}" viewBox="0 0 ${P.w} ${P.h}" aria-hidden="true">${edges.map(e=>e.join('')).join('')}</svg>`;
+  COLS.forEach((c,i)=>html+=`<span class="tier" style="left:${P.PX+i*(P.NW+P.CG)}px">Tier ${i+1}</span>`);
+  R.techs.forEach(t=>{
+    const p=POS[t.id], ps=U[t.id].filter(u=>u.k==='Project');
+    const cls=['node',t.cat]; if(KNOWN.has(t.id))cls.push('known'); if(planSet.has(t.id))cls.push('plan'); if(goals.has(t.id)&&!KNOWN.has(t.id))cls.push('goal'); if(anc.has(t.id))cls.push('anc'); if(S.sel===t.id)cls.push('sel');
+    html+=`<button class="${cls.join(' ')}" id="n-${t.id}" data-act="sel" data-id="${t.id}" style="left:${p.x}px;top:${p.y}px;width:${P.NW}px;height:${P.NH}px" title="${esc(t.name)}${ps.length?' — '+esc(ps.map(u=>u.n).join(', ')):''}"><span class="c">${t.cat}</span><span class="nm">${esc(t.name)}</span>${ps.length?`<span class="sp${tp.has(t.id)?' hot':''}">${'◆'.repeat(ps.length)}</span>`:''}</button>`;
+  });
+  const cv=$('#canvas'); cv.style.width=P.w+'px'; cv.style.height=P.h+'px'; cv.innerHTML=html;
+}
+function renderDetail(){
+  const id=S.sel, el=$('#detail');
+  if(!id||!T[id]){el.innerHTML='<p class="note">Click a technology in the tree to see what it needs and what it gives you.</p>';return;}
+  const t=T[id], n=need(id), isK=KNOWN.has(id), isT=S.tt.includes(id);
+  const w=[['E',t.w[3]],['D',t.w[1]],['B',t.w[2]],['C',t.w[0]]], mx=8;
+  const groups=U[id];
+  el.innerHTML=`<div><span class="tag">Tier ${LV[id]} · leans ${CATS[t.cat]}</span><h3>${esc(t.name)}</h3></div>
+  <p class="note">${isK?'You already have this.':n.size===1?'You can research this now.':`${n.size} techs to go, counting this one.`}</p>
+  <div class="actions"><button class="btn small" data-act="know" data-id="${id}">${isK?'Mark as not known':'Mark as known'}</button><button class="btn small${isT?'':' primary'}" data-act="tt" data-id="${id}">${isT?'Remove target':'Add as target'}</button></div>
+  <div class="dl"><span>Requires</span><div class="chips">${t.pre.length?t.pre.map(p=>chip(p)).join(''):'<span class="note">Nothing. Available from the first turn.</span>'}</div></div>
+  <div class="dl"><span>Leads to</span><div class="chips">${t.kids.length?t.kids.map(p=>chip(p)).join(''):'<span class="note">End of the line.</span>'}</div></div>
+  <div class="dl"><span>Unlocks</span>${groups.length?`<ul class="unl">${groups.map(u=>`<li><span class="k${u.k==='Project'?' p':''}">${u.k}</span><span>${esc(u.n)}${u.d?`<small>${esc(u.d)}</small>`:''}</span></li>`).join('')}</ul>`:'<span class="note">Nothing by itself. It is a stepping stone.</span>'}</div>
+  <div class="dl"><span>Blind research weighting</span><div class="weights">${w.map(([k,v])=>`<span>${CATS[k]}</span><span class="bar"><i class="bg${k}" style="width:${v/mx*100}%"></i></span>`).join('')}</div></div>`;
+  [...el.querySelectorAll('.chip')].forEach(c=>c.removeAttribute('data-jump'));
+}
+function render(){
+  KNOWN=known();
+  S.styles=S.styles.filter(k=>STYLES.some(s=>s.k===k));
+  PLAN=plan();
+  if(!S.sel||!T[S.sel]) S.sel=PLAN.order.length?PLAN.order[0].id:(R.techs[0].id);
+  save(); renderHead(); renderStyles(); renderProjects(); renderOrder(); renderOpps(); renderTree(); renderDetail();
+}
+function showNode(id,jump){
+  const sc=$('#scroller'), p=POS[id]; if(!p)return;
+  const left=p.x-60, right=p.x+POS._.NW+60;
+  if(left<sc.scrollLeft||right>sc.scrollLeft+sc.clientWidth) sc.scrollTo({left:Math.max(0,p.x-sc.clientWidth/2+POS._.NW/2),behavior:'smooth'});
+  if(jump) $('#tree').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function toggle(arr,v){const i=arr.indexOf(v); if(i<0)arr.push(v); else arr.splice(i,1);}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b)return;
+  const a=b.dataset.act, id=b.dataset.id; let focus=null;
+  if(a==='sel'){S.sel=id; render(); showNode(id,b.dataset.jump); const n=document.getElementById('n-'+id); if(n&&!b.dataset.jump)n.focus({preventScroll:true}); return;}
+  S.example=false;
+  if(a==='style'){toggle(S.styles,b.dataset.v); if(S.styles.length>3)S.styles.shift();}
+  else if(a==='tp'){toggle(S.tp,R.proj[+b.dataset.i].n);}
+  else if(a==='lost'||a==='built'){const n=R.proj[+b.dataset.i].n, mine=a==='lost'?S.taken:S.built, other=a==='lost'?S.built:S.taken; toggle(mine,n); const j=other.indexOf(n); if(j>=0)other.splice(j,1);}
+  else if(a==='tt'){toggle(S.tt,id);}
+  else if(a==='know'){toggle(S.known,id);}
+  else if(a==='showall'){S.showAll=!S.showAll;}
+  else if(a==='rules'){S.rules=b.dataset.v; if(S.rules==='c'&&FACTIONS.some(f=>f[0]===S.faction&&f[2]==='x'))S.faction=''; build();}
+  else if(a==='clearknown'){S.known=[];}
+  else if(a==='reset'){S=JSON.parse(JSON.stringify(DEFAULT)); build();}
+  else if(a==='copy'){
+    const txt=PLAN.order.map((s,i)=>`${i+1}. ${T[s.id].name} (${CATS[T[s.id].cat]}, tier ${LV[s.id]})${s.done.length?' -> '+s.done.map(t=>t.label).join(', '):''}`).join('\n');
+    const fin=ok=>{b.textContent=ok?'Copied':'Copy failed'; setTimeout(()=>b.textContent='Copy as text',1600)};
+    try{navigator.clipboard.writeText(txt).then(()=>fin(true),()=>fin(false))}catch(err){fin(false)}
+    return;
+  }
+  render();
+  if(b.id){const n=document.getElementById(b.id); if(n)n.focus({preventScroll:true});}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='faction'){S.faction=e.target.value;S.example=false;render();}
+  else if(e.target.dataset.know){S.example=false;toggle(S.known,e.target.dataset.know);render();}
+});
+build(); render(); showNode(S.sel);
+</script>
+</body>
+</html>
