@@ -235,6 +235,9 @@ footer.src{font-size:12.5px;color:var(--muted);max-width:80ch}
           <button id="rules-c" data-act="rules" data-v="c">Classic</button>
         </div>
       </div>
+      <label class="field" for="mod"><span>Mod</span>
+        <select id="mod"></select>
+      </label>
       <label class="field" for="faction"><span>Your faction</span>
         <select id="faction"></select>
       </label>
@@ -295,7 +298,7 @@ footer.src{font-size:12.5px;color:var(--muted);max-width:80ch}
         <ul>
           <li><b>Turn off blind research</b> in the game rules when you set up the match. With it on you only choose priorities (Explore, Discover, Build, Conquer) and the game picks the tech; the mix bar on the left tells you which priorities to set.</li>
           <li><b>Chase one project at a time.</b> If a rival finishes first, the minerals move to whatever you build next, but the turns are gone.</li>
-          <li><b>Supply crawlers win races.</b> After Industrial Automation, a crawler disbanded in the building base adds its full mineral cost to a secret project.</li>
+          <li id="tip-crawler"></li>
           <li><b>Every detour gets pricier.</b> Each tech costs more than the last, so decide your first six or eight before turn one.</li>
           <li><b>Humans use probe teams.</b> Keep one of your own in each border base; it defends against theirs.</li>
         </ul>
@@ -341,7 +344,7 @@ footer.src{font-size:12.5px;color:var(--muted);max-width:80ch}
     </section>
   </div>
 
-  <footer class="src">Technologies, prerequisites, costs and unlocks are read from the game's own rules files (alpha.txt and alphax.txt, unmodded). Playstyle fit ratings and advice are opinion. If your group plays a mod, some links will differ.</footer>
+  <footer class="src" id="srcnote"></footer>
 </div>
 
 <script>
@@ -500,8 +503,48 @@ const NOTES = {
 };
 const FLAGS = [[8,'First faction to discover it gets a free tech'],[7,'Probe teams succeed more often'],[6,'More income from commerce'],[5,'Reveals the map'],[4,'Allows gene warfare (an atrocity)'],[3,'Better defense against gene warfare'],[2,'+1 energy from fungus squares'],[1,'+1 mineral from fungus squares'],[0,'+1 nutrient from fungus squares']];
 
+/* Optional mods. Each one is a patch over a built-in ruleset, read from that mod's own rules files.
+   proj/fac costs are the mod's rows x10, before costMul. Fit string order is the same as PROJ. */
+const PLUGINS = {
+ house:{name:'MP house rules r10', base:'x', costMul:9,
+  proj:[
+   {n:'Individual Resonance Index',cost:200,pre:'PrPsych',e:'Psych Output Doubled Here',fit:'10000000',d:'Doubles psych output at the base that builds it.'},
+   {n:'The Great Resonant Knot',cost:300,pre:'FldMod',e:'Base Sight +2; Sensor Array Here',fit:'00010102',d:'Every one of your bases sees two squares further, and the base that builds it counts as a Sensor Array: +25% defense there.'},
+   {n:'The Neoprogenitor Spire',cost:500,pre:'Bioadap',e:'Formers Can Work Monoliths',fit:'10001000',d:'Your Formers can terraform monolith squares. The monolith yields themselves do not change.'},
+   {n:'Dark Energy Tracker',cost:300,pre:'Subat',e:'Labs +50% At This Base',fit:'12000000',d:'+50% research at the base that builds it.'},
+   {n:'The Ultrafiber Network',cost:300,pre:'Super',e:'+1 Efficiency; Energy +25% Here',fit:'32130000',d:'+1 EFFIC for your whole faction, and +25% economy at the base that builds it, on top of an Energy Bank.',se:{m:{EFFIC:1},t:'+1 EFFIC'}},
+   {n:'Tensegrity Superstructure',cost:400,pre:'Alloys',e:'Supply Hub In Every Base',fit:'31030001',d:'A free Supply Hub and its crawler in every base you own, and in every base you found while you hold the project.'}
+  ],
+  fac:[{n:'Supply Hub',cost:120,maint:0,pre:'IndAuto',e:'Spawns Supply Crawler',d:'Spawns one Supply Crawler supported by this base. The only source of crawlers: one per base'}],
+  drop:{weapons:['Supply Transport']},
+  soc:{Wealth:['+INDUSTRY','++ECONOMY','--MORALE']},
+  notes:{
+   IndAuto:['Crawlers come only from a Supply Hub, one per base','A supply crawler disbanded into a secret project adds its full cost'],
+   OptComp:['Shows the outline of land and sea, like the Unity Survey. Not a full map reveal'],
+   AdapDoc:['Shows the outline of land and sea, like the Unity Survey. Not a full map reveal']
+  },
+  start:{morgan:['IndEcon'],angels:['Poly','PlaNets'],fungboy:['Ecology']},
+  fmod:{
+   gaians:{m:{MORALE:-1,POLICE:-1,INDUSTRY:-1,EFFIC:2,PLANET:1},no:'Free Market'},
+   hive:{m:{GROWTH:1,INDUSTRY:1,ECONOMY:-3},no:'Democratic',immune:'EFFIC'},
+   univ:{m:{RESEARCH:3,PROBE:-2,PLANET:-1,INDUSTRY:-1},no:'Fundamentalist'},
+   morgan:{m:{ECONOMY:2,RESEARCH:-1,INDUSTRY:-1,GROWTH:-1,PLANET:-1},no:'Planned'},
+   spartans:{m:{MORALE:2,POLICE:1,INDUSTRY:-1,EFFIC:-1},no:'Wealth',imp:['Power']},
+   believe:{m:{RESEARCH:-2,PROBE:1,SUPPORT:1,POLICE:1,PLANET:-3},no:'Knowledge'},
+   peace:{m:{POLICE:1,EFFIC:-1},no:'Police State'},
+   cyborg:{m:{RESEARCH:1,EFFIC:1,PLANET:-2,MORALE:-1,SUPPORT:-1,GROWTH:-1},no:'Fundamentalist',imp:['Cybernetic']},
+   pirates:{m:{ECONOMY:1,GROWTH:-1,EFFIC:-1}},
+   drone:{m:{INDUSTRY:2,RESEARCH:-1},no:'Green',imp:['Democratic']},
+   angels:{m:{PROBE:2,RESEARCH:-2,EFFIC:1,POLICE:-1},no:'Power'},
+   fungboy:{m:{PLANET:2,PROBE:-1,MORALE:-2,ECONOMY:-1,POLICE:-1},no:'Wealth'}
+  },
+  tip:'<b>Crawlers are rationed.</b> In this mod a base supports one supply crawler, and it only comes from a Supply Hub (Industrial Automation). Disbanded in the building base it still adds its full mineral cost to a secret project.',
+  src:'MP house rules r10 is on: its six extra secret projects, the Supply Hub, 10% cheaper builds, the stronger Wealth value and its faction changes are read from that mod\'s files. Its research pace and map rules are not modelled.'
+ }
+};
+
 const KEY='ac-research-planner-v1';
-const DEFAULT={rules:'x',faction:'',styles:['builder'],tp:['The Weather Paradigm','The Planetary Transit System','The Virtual World'],tt:[],known:[],taken:[],built:[],custom:[],se:{a:[2,2,3,0],b:[1,2,1,0]},seEdit:'a',sel:null,showAll:false,example:true};
+const DEFAULT={rules:'x',mod:'',faction:'',styles:['builder'],tp:['The Weather Paradigm','The Planetary Transit System','The Virtual World'],tt:[],known:[],taken:[],built:[],custom:[],se:{a:[2,2,3,0],b:[1,2,1,0]},seEdit:'a',sel:null,showAll:false,example:true};
 let S=JSON.parse(JSON.stringify(DEFAULT));
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.rules) S=Object.assign(S,s);}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -514,9 +557,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let R,T,LV,U,POS,COLS,KNOWN;
 function catOf(t){let b='E',m=t.w[3]; if(t.w[1]>m){b='D';m=t.w[1]} if(t.w[2]>m){b='B';m=t.w[2]} if(t.w[0]>m){b='C'} return b;}
 function build(){
-  R=DATA[S.rules]; T={}; LV={}; U={};
+  R=DATA[rkey()]; T={}; LV={}; U={};
   R.base=R.base||R.proj; {const ids=new Set(R.techs.map(t=>t.id));
-  R.proj=R.base.concat((S.custom||[]).filter(c=>ids.has(c.pre)&&!R.base.some(p=>p.n===c.n)).map(c=>({n:c.n,cost:c.cost,pre:c.pre,e:c.e||'Custom project',custom:true,fitv:c.fit})));}
+  R.proj=R.base.concat((S.custom||[]).filter(c=>ids.has(c.pre)&&!R.base.some(p=>nkey(p.n)===nkey(c.n))).map(c=>({n:c.n,cost:c.cost,pre:c.pre,e:c.e||'Custom project',custom:true,fitv:c.fit})));}
   R.techs.forEach(t=>{T[t.id]=t;t.kids=[];t.cat=catOf(t);U[t.id]=[]});
   R.techs.forEach(t=>t.pre.forEach(p=>T[p].kids.push(t.id)));
   const lv=id=>LV[id]||(LV[id]=1+Math.max(0,...T[id].pre.map(lv)));
@@ -532,7 +575,7 @@ function build(){
   R.soc.forEach(s=>add(s.pre,'Society',s.n,s.e.join(' ')));
   R.units.forEach(u=>add(u.pre,'Native',u.n,'Can be bred in your bases'));
   R.techs.forEach(t=>{
-    (NOTES[t.id]||[]).forEach(n=>add(t.id,'Rule',n,''));
+    ((R.notes&&R.notes[t.id])||NOTES[t.id]||[]).forEach(n=>add(t.id,'Rule',n,''));
     FLAGS.forEach(([i,txt])=>{if(t.fl[i]==='1')add(t.id,'Rule',txt,'')});
   });
   layout();
@@ -555,7 +598,7 @@ function layout(){
 
 function known(){
   const k=new Set(S.known.filter(id=>T[id]));
-  const f=FACTIONS.find(f=>f[0]===S.faction); if(f)f[3].forEach(id=>{if(T[id])k.add(id)});
+  const f=FACTIONS.find(f=>f[0]===S.faction); if(f)((R.start&&R.start[f[0]])||f[3]).forEach(id=>{if(T[id])k.add(id)});
   return k;
 }
 function need(id,acc){acc=acc||new Set(); if(KNOWN.has(id)||acc.has(id))return acc; acc.add(id); T[id].pre.forEach(p=>need(p,acc)); return acc;}
@@ -586,6 +629,11 @@ function renderHead(){
   $('#rules-x').setAttribute('aria-pressed',S.rules==='x'); $('#rules-c').setAttribute('aria-pressed',S.rules==='c');
   const sel=$('#faction');
   sel.innerHTML='<option value="">Not decided yet</option>'+FACTIONS.filter(f=>S.rules==='x'||f[2]==='c').map(f=>`<option value="${f[0]}"${f[0]===S.faction?' selected':''}>${esc(f[1])}</option>`).join('');
+  const ms=$('#mod'); ms.disabled=!Object.values(PLUGINS).some(P=>P.base===S.rules);
+  ms.innerHTML='<option value="">None</option>'+Object.entries(PLUGINS).filter(([k,P])=>P.base===S.rules).map(([k,P])=>`<option value="${k}"${k===S.mod?' selected':''}>${esc(P.name)}</option>`).join('');
+  ms.title=ms.disabled?'No mods for these rules':'';
+  $('#tip-crawler').innerHTML=(R.plugin&&R.plugin.tip)||TIP_CRAWLER;
+  $('#srcnote').textContent=SRC_NOTE+(R.plugin?R.plugin.src:'No mod is switched on; if your group plays one, some links will differ.');
   $('#example').innerHTML=S.example?'<p class="example">This is an example plan for a Builder. Change the playstyle, targets or faction and it becomes yours; your choices are remembered in this browser.</p>':'';
 }
 function renderStyles(){
@@ -594,13 +642,13 @@ function renderStyles(){
 }
 function renderProjects(){
   let list=R.proj.map((p,i)=>({p,i,f:fit(p.n),go:need(p.pre).size,on:isT(p.n),st:S.taken.includes(p.n)?'lost':S.built.includes(p.n)?'built':''}));
-  const fits=list.filter(x=>x.f.max>0).length;
+  const fits=list.filter(x=>x.f.max>0).length, nl=list.filter(x=>x.st==='lost').length, nb=list.filter(x=>x.st==='built').length;
   list.sort((a,b)=>(a.st?1:0)-(b.st?1:0)||b.f.sum-a.f.sum||b.f.max-a.f.max||LV[a.p.pre]-LV[b.p.pre]);
   const shown=list.filter(x=>S.showAll||x.f.max>0||x.on);
-  $('#projcount').textContent=S.styles.length?`${fits} of ${list.length} projects suit your style, best fit first. ${list.filter(x=>x.on).length} targeted${S.taken.length?', '+S.taken.length+' lost to rivals':''}${S.built.length?', '+S.built.length+' built':''}.`:'Pick a playstyle above to rank the projects.';
+  $('#projcount').textContent=S.styles.length?`${fits} of ${list.length} projects suit your style, best fit first. ${list.filter(x=>x.on).length} targeted${nl?', '+nl+' lost to rivals':''}${nb?', '+nb+' built':''}.`:'Pick a playstyle above to rank the projects.';
   $('#showall').textContent=S.showAll?'Show only projects that fit':`Show all ${list.length} projects`;
   $('#projs').innerHTML=shown.map(x=>{const p=x.p;return `<article class="proj${x.on?' on':''}${x.st?' gone '+x.st:x.f.max===0&&!x.on?' off':''}">
-    <header><h3>${esc(p.n)}</h3>${p.custom?'<span class="fit cust">Custom</span>':''}${x.st?`<span class="fit st-${x.st}">${x.st==='lost'?'Lost to a rival':'Built'}</span>`:`<span class="fit f${x.f.max}">${FITL[x.f.max]}</span>`}</header>
+    <header><h3>${esc(p.n)}</h3>${p.custom?'<span class="fit cust">Custom</span>':p.mod?'<span class="fit cust">Mod</span>':''}${x.st?`<span class="fit st-${x.st}">${x.st==='lost'?'Lost to a rival':'Built'}</span>`:`<span class="fit f${x.f.max}">${FITL[x.f.max]}</span>`}</header>
     <p class="eff">${esc((PROJ[p.n]||[0,p.e])[1])}</p>
     <div class="meta">${chip(p.pre)}<span>Tier ${LV[p.pre]}</span><span class="${x.go?'':'go0'}">${x.go?x.go+(x.go===1?' tech':' techs')+' to go':'Ready to build'}</span><span>${p.cost.toLocaleString()} minerals</span></div>
     <footer><span class="mini"><button class="lnk" id="lost-${x.i}" data-act="lost" data-i="${x.i}" aria-pressed="${x.st==='lost'}">${x.st==='lost'?'Undo: not lost':'A rival built it'}</button><button class="lnk" id="built-${x.i}" data-act="built" data-i="${x.i}" aria-pressed="${x.st==='built'}">${x.st==='built'?'Undo: not built':'I built it'}</button>${p.custom?`<button class="lnk" data-act="cdel" data-i="${x.i}">Delete</button>`:''}</span>${x.st?'':`<button class="btn small${x.on?'':' primary'}" id="tp-${x.i}" data-act="tp" data-i="${x.i}" aria-pressed="${x.on}">${x.on?'Remove target':'Target this'}</button>`}</footer>
@@ -632,7 +680,7 @@ function addCustom(c){
   if(!n) return 'Give the project a name.';
   if(!DATA.x.techs.some(t=>t.id===c.pre)) return `"${n}": unknown technology.`;
   if(!(cost>0)) return `"${n}": the mineral cost must be a number above zero.`;
-  if(DATA.x.proj.concat(DATA.x.base||[]).some(p=>p.n.toLowerCase()===n.toLowerCase())||S.custom.some(p=>p.n.toLowerCase()===n.toLowerCase())) return `There is already a project called "${n}".`;
+  if(DATA.x.proj.concat(DATA.x.base||[],R.base||[]).some(p=>nkey(p.n)===nkey(n))||S.custom.some(p=>nkey(p.n)===nkey(n))) return `There is already a project called "${n}".`;
   S.custom.push({n,pre:c.pre,cost,e:String(c.e||'').trim().slice(0,200),fit:Math.max(0,Math.min(3,Math.round(+c.fit)||0))});
   return '';
 }
@@ -674,18 +722,35 @@ const FMOD={
 };
 const PROJ_SE={'The Living Refinery':{m:{SUPPORT:2},t:'+2 SUPPORT'},'The Ascetic Virtues':{m:{POLICE:1},t:'+1 POLICE'},'The Telepathic Matrix':{m:{PROBE:2},t:'+2 PROBE'},'The Cloning Vats':{imp:['Power','Thought Control'],t:'cancels the penalties of Power and Thought Control'},'The Network Backbone':{imp:['Cybernetic'],t:'cancels the penalty of Cybernetic'}};
 const sg=v=>(v>0?'+':'')+v;
+Object.entries(PLUGINS).forEach(([k,P])=>{
+  const d=JSON.parse(JSON.stringify(DATA[P.base])), c=v=>Math.round(v*P.costMul/10);
+  d.proj=d.proj.concat(P.proj.map(p=>({n:p.n,cost:p.cost,pre:p.pre,e:p.e,mod:true})));
+  d.fac=d.fac.concat(P.fac.map(f=>({n:f.n,cost:f.cost,maint:f.maint,pre:f.pre,e:f.e})));
+  d.proj.forEach(p=>p.cost=c(p.cost)); d.fac.forEach(f=>f.cost=c(f.cost));
+  Object.entries(P.drop||{}).forEach(([g,names])=>d[g]=d[g].filter(x=>!names.includes(x.n)));
+  d.soc.forEach(s=>{if(P.soc[s.n])s.e=P.soc[s.n]});
+  d.notes=P.notes; d.start=P.start; d.fmod=P.fmod; d.plugin=P;
+  P.proj.forEach(p=>{PROJ[p.n]=[p.fit,p.d]; if(p.se)PROJ_SE[p.n]=p.se});
+  P.fac.forEach(f=>FAC[f.n]=f.d);
+  DATA[P.base+'+'+k]=d;
+});
+const rkey=()=>PLUGINS[S.mod]&&PLUGINS[S.mod].base===S.rules?S.rules+'+'+S.mod:S.rules;
+const fmodOf=()=>(R.fmod&&R.fmod[S.faction])||FMOD[S.faction]||{m:{}};
+const nkey=s=>String(s).toLowerCase().replace(/^the /,'');
+const TIP_CRAWLER='<b>Supply crawlers win races.</b> After Industrial Automation, a crawler disbanded in the building base adds its full mineral cost to a secret project.';
+const SRC_NOTE='Technologies, prerequisites, costs and unlocks are read from the game\'s own rules files (alpha.txt and alphax.txt). Playstyle fit ratings and advice are opinion. ';
 function seEffects(name){const s=R.soc.find(x=>x.n===name); return s?s.e.map(e=>{const m=e.match(/^([+-]+)(\w+)$/);return [m[2],(m[1][0]==='+'?1:-1)*m[1].length]}):[];}
 function seCalc(setup){
-  const f=FMOD[S.faction]||{m:{}}, out={}; Object.keys(RAT).forEach(k=>out[k]={v:0,src:[]});
+  const f=fmodOf(), out={}; Object.keys(RAT).forEach(k=>out[k]={v:0,src:[]});
   const add=(k,v,l)=>{out[k].v+=v;out[k].src.push(sg(v)+' '+l)};
   Object.entries(f.m).forEach(([k,v])=>add(k,v,'faction'));
   const imp=new Set(f.imp||[]);
-  S.built.forEach(n=>{const p=PROJ_SE[n]; if(!p)return; Object.entries(p.m||{}).forEach(([k,v])=>add(k,v,n.replace(/^The /,''))); (p.imp||[]).forEach(x=>imp.add(x))});
+  S.built.forEach(n=>{const p=PROJ_SE[n]; if(!p||!R.proj.some(x=>x.n===n))return; Object.entries(p.m||{}).forEach(([k,v])=>add(k,v,n.replace(/^The /,''))); (p.imp||[]).forEach(x=>imp.add(x))});
   setup.forEach((oi,ci)=>{const name=SE_CATS[ci][1][oi]; seEffects(name).forEach(([k,v])=>{ if(v<0&&(imp.has(name)||f.immune===k)){out[k].src.push('('+v+' '+name+' ignored)');return;} add(k,v,name)})});
   return out;
 }
 function renderSociety(){
-  const f=FMOD[S.faction]||{m:{}}, ed=S.seEdit==='b'?'b':'a', ot=ed==='a'?'b':'a';
+  const f=fmodOf(), ed=S.seEdit==='b'?'b':'a', ot=ed==='a'?'b':'a';
   SE_CATS.forEach((c,ci)=>['a','b'].forEach(k=>{if(c[1][S.se[k][ci]]===f.no)S.se[k][ci]=0}));
   const cur=S.se[ed], oth=S.se[ot];
   $('#seedit-a').setAttribute('aria-pressed',ed==='a'); $('#seedit-b').setAttribute('aria-pressed',ed==='b');
@@ -775,7 +840,7 @@ document.addEventListener('click',e=>{
   else if(a==='showall'){S.showAll=!S.showAll;}
   else if(a==='rules'){S.rules=b.dataset.v; if(S.rules==='c'&&FACTIONS.some(f=>f[0]===S.faction&&f[2]==='x'))S.faction=''; build();}
   else if(a==='clearknown'){S.known=[];}
-  else if(a==='reset'){const keep=S.custom; S=JSON.parse(JSON.stringify(DEFAULT)); S.custom=keep; build();}
+  else if(a==='reset'){const keep=S.custom, mod=S.mod; S=JSON.parse(JSON.stringify(DEFAULT)); S.custom=keep; S.mod=mod; build();}
   else if(a==='cdel'){const n=R.proj[+b.dataset.i].n; S.custom=S.custom.filter(c=>c.n!==n); [S.tp,S.taken,S.built].forEach(arr=>{const j=arr.indexOf(n); if(j>=0)arr.splice(j,1)}); build();}
   else if(a==='cimport'){
     let msg; try{const arr=JSON.parse($('#c-io').value); if(!Array.isArray(arr))throw 0; let ok=0; const errs=[]; arr.forEach(c=>{const e=addCustom(c||{}); if(e)errs.push(e); else ok++}); msg=`Imported ${ok} ${ok===1?'project':'projects'}.`+(errs.length?' Skipped: '+errs.join(' '):'');}
@@ -805,6 +870,7 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='faction'){S.faction=e.target.value;S.example=false;render();}
+  else if(e.target.id==='mod'){S.mod=e.target.value;S.example=false;build();render();}
   else if(e.target.dataset.built){const n=e.target.dataset.built;toggle(S.built,n);const j=S.taken.indexOf(n);if(j>=0)S.taken.splice(j,1);render();}
   else if(e.target.dataset.know){S.example=false;toggle(S.known,e.target.dataset.know);render();}
 });
